@@ -20,6 +20,7 @@ export const pub = createPublicClient({ chain: aevumTestnet, transport, batch: {
 
 export const tokenAbi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
+  "function transfer(address to, uint256 value) returns (bool)",
   "function authorizationState(address,bytes32) view returns (bool)",
   "function transferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce,uint8 v,bytes32 r,bytes32 s)",
 ]);
@@ -32,7 +33,7 @@ export function account(role: Role): PrivateKeyAccount {
   return privateKeyToAccount(key as Hex);
 }
 
-/** The one sender this deployment serves. The relayer refuses anyone else, so strangers cannot burn its gas. */
+/** The demo account (Ngozi). Visitors open their own; see accounts.ts. */
 export const SENDER = (process.env.SENDER_ADDRESS || "0x579c34Ed97F8e94db8798128413d6d6aadDd397a") as Address;
 
 export interface Call {
@@ -65,6 +66,12 @@ export async function refusalOf(from: Address, call: Call, blockNumber?: bigint)
 
 // One transaction at a time per key, so two requests never pick the same nonce.
 const queues = new Map<Address, Promise<unknown>>();
+
+export async function sendValue(from: PrivateKeyAccount, to: Address, value: bigint): Promise<void> {
+  const wallet = createWalletClient({ account: from, chain: aevumTestnet, transport });
+  const hash = await wallet.sendTransaction({ to, value, type: "legacy" });
+  await pub.waitForTransactionReceipt({ hash });
+}
 
 export function send(from: PrivateKeyAccount, call: Call, gas?: bigint): Promise<{ hash: Hex; ok: boolean }> {
   const run = async () => {

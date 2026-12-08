@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "demo:run": "tsx --env-file-if-exists=.env src/demo-run.ts",
     "eval": "tsx --env-file-if-exists=.env eval/run.ts",
-    "dev": "tsx --env-file-if-exists=.env src/index.ts"
+    "dev": "tsx --env-file-if-exists=.env src/index.ts",
+    "account:run": "tsx --env-file-if-exists=.env src/account-run.ts"
   },
   "dependencies": {
     "@aevum-kit/aevum": "workspace:*",

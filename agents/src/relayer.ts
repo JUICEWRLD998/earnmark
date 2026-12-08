@@ -2,8 +2,9 @@
  * Submits what the sender signed. The contract checks every signature, so the relayer has no power
  * over the money: it only pays the gas.
  */
-import type { Hex } from "viem";
-import { SENDER, account, earmark, refusalOf, send, type Call } from "./chain";
+import { isAddress, type Hex } from "viem";
+import { agentFor, allow, ensureGas, isDemoSender } from "./accounts";
+import { account, earmark, refusalOf, send, type Call } from "./chain";
 
 type Body = Record<string, any>;
 
@@ -38,7 +39,7 @@ export function relay(action: string, body: Body): Promise<RelayResult> {
   if (!build) return Promise.resolve({ ok: false, error: "UnknownAction" });
 
   const from = String(action === "deposit" ? body.deposit?.from : body.sender);
-  if (from.toLowerCase() !== SENDER.toLowerCase()) return Promise.resolve({ ok: false, error: "UnknownSender" });
+  if (!isAddress(from)) return Promise.resolve({ ok: false, error: "BadRequest" });
 
   const key = `${action}:${body.sig}`;
   const known = seen.get(key);
@@ -48,8 +49,11 @@ export function relay(action: string, body: Body): Promise<RelayResult> {
     const call = build(body);
     const relayer = account("RELAYER");
     const refusal = await refusalOf(relayer.address, call);
+    // A bad signature fails the simulation above, so it costs no gas. Valid ones are still rate limited.
     if (refusal) return { ok: false, error: refusal };
+    if (!isDemoSender(from) && !allow(`relay:${from}`, 20)) return { ok: false, error: "TooManyRequests" };
     const { hash, ok } = await send(relayer, call);
+    if (ok && action === "grant") await ensureGas(agentFor(from).address);
     return ok ? { ok: true, hash } : { ok: false, error: "Reverted" };
   })();
   seen.set(key, result);

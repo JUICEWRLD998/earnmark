@@ -2,10 +2,11 @@
  * The demo billers' own desk. It sells a signed bill for 0.002 tUSD8 over x402: ask, get 402,
  * sign an EIP-3009 payment, get the bill.
  */
-import { addresses, billers, demoBills, naira, type DemoBill } from "@earnmark/shared";
+import { addresses, billers, naira, type DemoBill } from "@earnmark/shared";
 import { CHAIN_ID, billTypes, categoryId, earmarkDomain, tokenDomain, transferTypes, type Bill } from "@earnmark/shared/protocol";
 import { Hono } from "hono";
 import { getAddress, isAddress, keccak256, parseSignature, stringToHex, verifyTypedData, type Address, type Hex } from "viem";
+import { findBill } from "./bills";
 import { account, pub, send, tokenAbi, type Role } from "./chain";
 
 export const BILL_FEE = 2_000n;
@@ -94,8 +95,8 @@ export async function settle({ signature, authorization: a }: Payment, payTo: Ad
 export const billerRoutes = new Hono().get("/:id/bill/:ref", async (c) => {
   const { id, ref } = c.req.param();
   const payer = c.req.query("payer") ?? "";
-  const demo = demoBills.find((b) => b.biller === id && b.ref === ref.toUpperCase());
-  if (!demo) return c.json({ error: "no such bill" }, 404);
+  const demo = findBill(ref);
+  if (!demo || demo.biller !== id) return c.json({ error: "no such bill" }, 404);
   if (!isAddress(payer)) return c.json({ error: "payer address required" }, 400);
 
   const payTo = account(keyOf[demo.biller]).address;

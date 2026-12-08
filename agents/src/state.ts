@@ -3,8 +3,9 @@ import { MAX_LOG_RANGE } from "@aevum-kit/aevum";
 import { PER_BILL_CAP, addresses, demoBills, type Category } from "@earnmark/shared";
 import { categoryId, earmarkAbi } from "@earnmark/shared/protocol";
 import { getAbiItem, hexToString, parseEventLogs, type AbiEvent, type Address, type Hex } from "viem";
+import { agentFor } from "./accounts";
 import { billId } from "./biller";
-import { account, pub, tokenAbi } from "./chain";
+import { pub, tokenAbi } from "./chain";
 import { readRefusals } from "./refusals";
 
 const DEPLOY_TX = "0x170fd2643cba2fa8586515923aff35deca2457fa8db335d45b816a3e737e0033";
@@ -72,7 +73,7 @@ const read = <T>(functionName: string, args: readonly unknown[]) =>
 export async function readState(sender: Address) {
   syncing ??= sync().finally(() => (syncing = undefined));
   await syncing;
-  const agent = account("AGENT").address;
+  const agent = agentFor(sender).address;
 
   const [amounts, mandate, allowed, wallet] = await Promise.all([
     Promise.all(CATEGORIES.map((c) => read<bigint>("pots", [sender, categoryId(c)]))),

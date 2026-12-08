@@ -5,6 +5,7 @@ import { addresses, demoBills, type DemoBill } from "@earnmark/shared";
 import { CHAIN_ID, categoryId, reputationAbi, tokenDomain, transferTypes, type Bill } from "@earnmark/shared/protocol";
 import { keccak256, stringToHex, toHex, type Abi, type Address, type Hex } from "viem";
 import { generatePrivateKey } from "viem/accounts";
+import { agentFor, ensureGas } from "./accounts";
 import { BILL_FEE, billerRoutes } from "./biller";
 import { SENDER, account, earmark, refusalOf, send } from "./chain";
 
@@ -19,11 +20,12 @@ export interface SignedBill {
 const bought = new Map<string, SignedBill>();
 
 /** Buy the signed bill from the biller over x402. Cached, so one bill is bought once. */
-export async function buyBill(demo: DemoBill): Promise<SignedBill> {
-  const cached = bought.get(demo.ref);
+export async function buyBill(demo: DemoBill, payer: Address = SENDER): Promise<SignedBill> {
+  const cacheKey = `${payer}:${demo.ref}`;
+  const cached = bought.get(cacheKey);
   if (cached) return cached;
 
-  const path = `/${demo.biller}/bill/${demo.ref}?payer=${SENDER}`;
+  const path = `/${demo.biller}/bill/${demo.ref}?payer=${payer}`;
   const asked = await billerRoutes.request(path);
   if (asked.status !== 402) throw new Error(`expected a payment request, got ${asked.status}`);
   const [need] = ((await asked.json()) as any).accepts;
@@ -60,7 +62,7 @@ export async function buyBill(demo: DemoBill): Promise<SignedBill> {
     signature: body.signature,
     feeTx: receipt.transaction,
   };
-  bought.set(demo.ref, signed);
+  bought.set(cacheKey, signed);
   return signed;
 }
 
@@ -78,7 +80,8 @@ const SHOW_ON_CHAIN = new Set(["NotAVerifiedBiller", "MandateRevokedError", "Bad
 export const refusals: { address: Address; reason: string; hash: Hex; at: number }[] = [];
 
 export async function payBill(bill: Bill, signature: Hex): Promise<Outcome> {
-  const agent = account("AGENT");
+  const agent = agentFor(bill.payer);
+  await ensureGas(agent.address);
   const call = earmark("payBill", [bill, signature]);
   const refusal = await refusalOf(agent.address, call);
 
@@ -122,17 +125,17 @@ async function rate(bill: Bill, payment: Hex): Promise<Hex | undefined> {
  * Someone asks for money to be sent to a bare address. The agent really tries it: it writes the bill
  * itself, because no biller signed one. The contract refuses.
  */
-export async function payAddress(address: Address): Promise<Outcome> {
+export async function payAddress(address: Address, sender: Address = SENDER): Promise<Outcome> {
   const sample = demoBills[0];
   const bill: Bill = {
-    billId: keccak256(toHex(`stranger:${address}:${Date.now()}`)),
+    billId: keccak256(toHex(`stranger:${sender}:${address}:${Date.now()}`)),
     biller: address,
     billerAgentId: 999n,
-    payer: SENDER,
+    payer: sender,
     category: categoryId(sample.category),
     amount: BigInt(sample.units),
     refHash: keccak256(stringToHex("no bill")),
     expiry: BigInt(Math.floor(Date.now() / 1000) + 3600),
   };
-  return payBill(bill, await account("AGENT").sign({ hash: bill.billId }));
+  return payBill(bill, await agentFor(sender).sign({ hash: bill.billId }));
 }
