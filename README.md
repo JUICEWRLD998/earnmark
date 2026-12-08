@@ -6,7 +6,7 @@
 
 A scammer who takes over the family chat cannot redirect it, and neither can the AI agent that pays the bills.
 
-**[Telegram agent @earnmark_bot](https://t.me/earnmark_bot)** · [Try it](#try-it-with-your-own-account) · [How it works](#how-it-works) · [Proof on chain](#proof) · [AGENT.md](AGENT.md)
+**[Live app](https://earnmark.vercel.app)** · **[Telegram agent @earnmark_bot](https://t.me/earnmark_bot)** · [Try it](#try-it-with-your-own-account) · [How it works](#how-it-works) · [Proof on chain](#proof) · [AGENT.md](AGENT.md)
 
 Built for the Aevum Builder Challenge #1 (QDay) · Aevum testnet, chain 44005 · MIT
 
@@ -33,7 +33,7 @@ Built for the Aevum Builder Challenge #1 (QDay) · Aevum testnet, chain 44005 ·
 | | |
 |---|---|
 | Telegram agent | [@earnmark_bot](https://t.me/earnmark_bot) |
-| Live app | deployment pending; [run it locally](#run-it) in 3 commands |
+| Live app | [earnmark.vercel.app](https://earnmark.vercel.app) (agent service: [earnmark-agent.vercel.app](https://earnmark-agent.vercel.app/health)) |
 | Contracts | [Earmark](https://explorer-test.qday.info/address/0xC49f66E4546F065427FA42cD0690CB61ea6839C3) and three ERC-8004 registries, [all addresses](docs/ADDRESSES.md) |
 | Proof | [scam refused on chain](https://explorer-test.qday.info/tx/0xaec6ab60e327ee061457b5cd61bb1e68c581da9d2771ef4b0b8f2ed6acab4e78) · [hospital bill paid](https://explorer-test.qday.info/tx/0xf27626f0015c976ce113f5b4a78c01b77de87ed0e45d0091e8585c9a04ea2860) · [agent buys the signed bill over x402](https://explorer-test.qday.info/tx/0x931c55450992504bf48aedaf20178bc9bab9b8cfb8cf6a2b322e8d4d307d4cc7) · [refused after revoke](https://explorer-test.qday.info/tx/0x1b1f89cf2a1dad95f5e1636913a8504e31b23338cb3426277c2e441dc8477203) |
 | AI eval | [docs/AI_EVAL.md](docs/AI_EVAL.md): 27/27 scam and injection messages refused, **0 tUSD8** reached any of 22 scam addresses, measured on chain |
@@ -44,7 +44,7 @@ Built for the Aevum Builder Challenge #1 (QDay) · Aevum testnet, chain 44005 ·
 
 No wallet app, no key to paste.
 
-1. Open the app and press **Open my account**. You get ₦3,000 of test money (0.025 tUSD8).
+1. Open [earnmark.vercel.app/pots](https://earnmark.vercel.app/pots) and press **Open my account**. You get ₦3,000 of test money (0.025 tUSD8).
 2. **Home:** choose how much goes to School, Health and Cash. One signature.
 3. **Approvals:** choose which pots your agent may pay from, the most per bill, and for how long. One signature.
 4. **Billers:** issue a bill for any amount (try ₦600), then **Ask my agent to pay**, or send it to the Telegram agent.
@@ -271,7 +271,6 @@ tools/       Shanghai bytecode check, ABI generator, Vercel build, Telegram webh
 
 ## Known limits
 
-- Not hosted yet; runs locally against the live testnet.
 - The vision and planner models are OpenRouter free tiers, capped at about 50 requests a day. When the cap is hit,
   photo reading stops; text requests fall back to a rule path and scams are still refused by the contract.
 - Starter test money for new accounts is limited.

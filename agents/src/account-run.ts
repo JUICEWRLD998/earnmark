@@ -1,18 +1,21 @@
 /**
  * A brand-new visitor, end to end on Aevum testnet: new key, starter money, own pots and limits, own agent,
  * a bill the biller issues on the spot, a scam attempt. `pnpm --filter agents account:run`.
+ * Set AGENTS_URL to run it against the hosted service. Unused test money goes back to the relayer.
  */
 import { addresses, txUrl } from "@earnmark/shared";
-import { categoriesHash, categoryId, earmarkAbi, earmarkDomain, grantTypes, receiveTypes, tokenDomain, withdrawTypes } from "@earnmark/shared/protocol";
-import { toHex, type Hex } from "viem";
+import { categoriesHash, categoryId, earmarkAbi, earmarkDomain, grantTypes, receiveTypes, tokenDomain, transferTypes, withdrawTypes } from "@earnmark/shared/protocol";
+import { keccak256, parseSignature, toHex, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { app } from "./app";
-import { pub } from "./chain";
+import { account, pub, send, tokenAbi } from "./chain";
 
 const me = privateKeyToAccount(generatePrivateKey());
+const hosted = process.env.AGENTS_URL;
+const request = async (path: string, init?: RequestInit) => (hosted ? fetch(new URL(path, hosted), init) : app.request(path, init));
 
 async function post(path: string, body: object): Promise<any> {
-  const res = await app.request(path, {
+  const res = await request(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
@@ -21,7 +24,7 @@ async function post(path: string, body: object): Promise<any> {
   if (!out.ok) throw new Error(`${path}: ${out.error}`);
   return out;
 }
-const state = async () => (await (await app.request(`/state?sender=${me.address}`)).json()) as any;
+const state = async () => (await (await request(`/state?sender=${me.address}`)).json()) as any;
 const show = (step: string, hash?: Hex) => console.log(step.padEnd(52), hash ? txUrl(hash) : "ok");
 const now = BigInt(Math.floor(Date.now() / 1000));
 let nonce = BigInt(Date.now());
@@ -83,4 +86,17 @@ for (const c of cats) {
 }
 const end = await state();
 console.log("receipts", end.receipts.length, "pending", end.pending.length, "refusals", end.refusals.length, "wallet", end.walletUnits);
+const left = BigInt(end.walletUnits);
+if (left > 0n) {
+  const relayer = account("RELAYER");
+  const message = { from: me.address, to: relayer.address, value: left, validAfter: 0n, validBefore: now + 3600n, nonce: keccak256(generatePrivateKey()) };
+  const s = parseSignature(await me.signTypedData({ domain: tokenDomain, types: transferTypes, primaryType: "TransferWithAuthorization", message }));
+  const back = await send(relayer, {
+    address: addresses.tusd8,
+    abi: tokenAbi,
+    functionName: "transferWithAuthorization",
+    args: [me.address, relayer.address, left, 0n, message.validBefore, message.nonce, Number(s.v), s.r, s.s],
+  });
+  show("10 unused test money back to the relayer", back.hash);
+}
 process.exit(0);

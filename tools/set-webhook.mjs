@@ -24,7 +24,7 @@ const secret = createHash("sha256").update(`earnmark-webhook:${token}`).digest("
 const set =
   url === "off"
     ? await call("deleteWebhook", {})
-    : await call("setWebhook", { url: `${url.replace(//$/, "")}/telegram`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
+    : await call("setWebhook", { url: new URL("/telegram", url).href, secret_token: secret, allowed_updates: ["message", "callback_query"] });
 console.log(set.ok ? "done" : `failed: ${set.description}`);
 const info = await call("getWebhookInfo", {});
 console.log("webhook:", info.result?.url || "none", info.result?.last_error_message ?? "");

@@ -20,7 +20,8 @@ explorer `https://explorer-test.qday.info`.
 | ERC-8004 ReputationRegistry | `0x5a84Ca1B09F11E8710F0B832Adf6416e301897FF` |
 | Token | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals, EIP-3009) |
 | Telegram agent | `@earnmark_bot` |
-| Live web app | not hosted at the time of writing; runs locally against the live testnet |
+| Live web app | https://earnmark.vercel.app (open `/pots`) |
+| Live agent service | https://earnmark-agent.vercel.app (`/health`, `/state`) |
 | Licence | MIT ([LICENSE](LICENSE)); starter-kit credit in [NOTICE.md](NOTICE.md) |
 | Build window | first commit 2026-12-06, inside the event window (2026-11-16 to 2026-12-11) |
 | Track | Decentralized Payments (also fits Native AI Assistants) |
@@ -53,17 +54,17 @@ explorer `https://explorer-test.qday.info`.
 6. **Run the contract tests:** `git clone --recurse-submodules https://github.com/JUICEWRLD998/earnmark && cd earnmark/contracts && forge test --no-match-path 'test/fork/*'`
    Expected: `83 tests passed, 0 failed` across 7 suites (last run 2026-12-08).
 
-## Try it as a new user (no keys needed, once the app is running)
+## Try it as a new user (no keys needed)
 
-Press **Open my account** (starter test money, 0.025 tUSD8), choose pot amounts and agent limits, issue a bill on
+Open https://earnmark.vercel.app/pots . Press **Open my account** (starter test money, 0.025 tUSD8), choose pot amounts and agent limits, issue a bill on
 the Billers page, ask your agent to pay it, then use **Try to scam your agent**. Each account has its own agent key
-derived in [agents/src/accounts.ts:12](agents/src/accounts.ts#L12). A scripted run of the same journey on
-2026-12-08 (`pnpm --filter agents account:run`):
-starter money https://explorer-test.qday.info/tx/0x71839c5b66add1a228f760a8c119d32ffb30333d6e643d5ffa36c2775feb2994 ,
-own agent allowed https://explorer-test.qday.info/tx/0xe0210fca93a4f4e68126b92f7d05d1e0f4a181443dc492f2e92ab03b42b0a90c ,
-issued bill paid https://explorer-test.qday.info/tx/0xfa4e71648473efc654651279fe45f7846fbc76bcabfe114db59a2e83f6acf6ab ,
-scam refused https://explorer-test.qday.info/tx/0xfcbb21b5905438e4f6aa25395c8750522c9b4f27aaede19d38adfb5217afe8b5 ,
-bill outside the mandate sent to approval https://explorer-test.qday.info/tx/0x162a89c0f1b73133444763ab8d0a354869edf1f9bbfb43c37bb5e0dcc81f02a7 .
+derived in [agents/src/accounts.ts:12](agents/src/accounts.ts#L12). A scripted run of the same journey against the hosted
+service on 2026-12-08 (`AGENTS_URL=https://earnmark-agent.vercel.app pnpm --filter agents account:run`):
+starter money https://explorer-test.qday.info/tx/0xe21cc80b805d29859e7c121121b042b4e8ca62cc5876a776991b7f6dc8d23fe0 ,
+own agent allowed https://explorer-test.qday.info/tx/0xdbce3a74b71d123436cfed43d94c266a52af04398dafc665665df8b313a101cf ,
+issued bill paid https://explorer-test.qday.info/tx/0xd46d7b1c43e4f0f64ce65c28cc9cb06b50eb9bb942a06f916af96c66927a489d ,
+scam refused https://explorer-test.qday.info/tx/0xcd35d019202a9d9730dc17ffe4086f6707bb31b2a237a04f905846163be6e878 ,
+bill outside the mandate sent to approval https://explorer-test.qday.info/tx/0x0ea3ab4861ea347ed72d3773c4aace0e9f39c15dc880e619bc22d2a538f03730 .
 
 ## Requirements checklist (from the event page)
 
@@ -71,7 +72,7 @@ bill outside the mandate sent to approval https://explorer-test.qday.info/tx/0x1
 |---|---|
 | Public GitHub repo | https://github.com/JUICEWRLD998/earnmark |
 | Evidence of Aevum integration (smart contracts, ERC-8004) | Contracts and registries above; deploy txs in [docs/ADDRESSES.md](docs/ADDRESSES.md) |
-| Live deployment (demo, prototype UI or Docker image) | Telegram bot `@earnmark_bot`; web app runs locally (see Known limits) |
+| Live deployment (demo, prototype UI or Docker image) | https://earnmark.vercel.app and Telegram bot `@earnmark_bot` |
 | Documentation: problem, architecture, core workflows, tech list | [README.md](README.md): The problem, How it works, Architecture (mermaid), API reference, Run it |
 | All settlement on Aevum testnet | Every tx link in this repo is on chain 44005; no other chain is used |
 | Not an existing product with tUSD8 added | New contract logic ([contracts/src/Earmark.sol](contracts/src/Earmark.sol)); the starter kit's `Checkout.sol` is not used |
@@ -151,7 +152,6 @@ env table, API reference (contract and HTTP), repo map, simulated parts, known l
 
 ## Known limits
 
-- Web app not hosted at the time of writing.
 - Vision and planner models use OpenRouter free tiers (about 50 requests a day). In the 2026-12-08 eval the cap was
   hit mid-run: text messages fell back to the rule path and were still refused; the photo control errored that run
   and passed in the earlier run the same day.
