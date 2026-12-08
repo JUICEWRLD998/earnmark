@@ -6,6 +6,10 @@
   "type": "module",
   "description": "Addresses, demo data and plain-language copy shared by the web app and the agent service.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "peerDependencies": {
+    "viem": "^2.57.0"
   }
 }

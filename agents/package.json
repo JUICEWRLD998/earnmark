@@ -6,13 +6,16 @@
   "type": "module",
   "scripts": {
     "start": "tsx --env-file-if-exists=.env src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo:run": "tsx --env-file-if-exists=.env src/demo-run.ts"
   },
   "dependencies": {
     "@earnmark/shared": "workspace:*",
     "@hono/node-server": "2.1.11",
     "grammy": "1.48.0",
-    "hono": "4.13.24"
+    "hono": "4.13.24",
+    "viem": "^2.57.0",
+    "@aevum-kit/aevum": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,0 +1,103 @@
+/** What the sender's app shows. Everything is read from the chain; nothing is stored here. */
+import { getLogsChunked } from "@aevum-kit/aevum";
+import { PER_BILL_CAP, addresses, demoBills, type Category } from "@earnmark/shared";
+import { categoryId, earmarkAbi } from "@earnmark/shared/protocol";
+import { getAbiItem, hexToString, type AbiEvent, type Address, type Hex } from "viem";
+import { billId } from "./biller";
+import { account, pub, tokenAbi } from "./chain";
+
+const DEPLOY_TX = "0x170fd2643cba2fa8586515923aff35deca2457fa8db335d45b816a3e737e0033";
+const CATEGORIES: Category[] = ["SCHOOL", "HEALTH", "CASH"];
+
+const events = ["Deposited", "BillPaid", "Withdrawn", "ApprovalRequested", "BillRejected"].map(
+  (name) => getAbiItem({ abi: earmarkAbi, name: name as "BillPaid" }) as AbiEvent,
+);
+
+let scanned: bigint | undefined;
+const history: any[] = [];
+let syncing: Promise<void> | undefined;
+
+async function sync() {
+  scanned ??= (await pub.getTransactionReceipt({ hash: DEPLOY_TX })).blockNumber - 1n;
+  const head = await pub.getBlockNumber();
+  if (head <= scanned) return;
+  const fresh: any[] = [];
+  for (const event of events) {
+    fresh.push(...(await getLogsChunked(pub, { address: addresses.earmark, event, fromBlock: scanned + 1n, toBlock: head })));
+  }
+  fresh.sort((a, b) => Number(a.blockNumber - b.blockNumber) || a.logIndex - b.logIndex);
+  history.push(...fresh);
+  scanned = head;
+}
+
+const read = <T>(functionName: string, args: readonly unknown[]) =>
+  pub.readContract({ address: addresses.earmark, abi: earmarkAbi, functionName, args } as any) as Promise<T>;
+
+export async function readState(sender: Address) {
+  syncing ??= sync().finally(() => (syncing = undefined));
+  await syncing;
+  const agent = account("AGENT").address;
+
+  const [amounts, mandate, allowed, wallet] = await Promise.all([
+    Promise.all(CATEGORIES.map((c) => read<bigint>("pots", [sender, categoryId(c)]))),
+    read<readonly [bigint, bigint, boolean, boolean, number]>("mandates", [sender, agent]),
+    Promise.all(CATEGORIES.map((c) => read<boolean>("categoryAllowed", [sender, agent, categoryId(c)]))),
+    pub.readContract({ address: addresses.tusd8, abi: tokenAbi, functionName: "balanceOf", args: [sender] }),
+  ]);
+  const [perBillCap, expiry, exists, revoked] = mandate;
+
+  const refs = new Map(demoBills.map((b) => [billId(b.ref, sender), b.ref]));
+  const running: Record<string, bigint> = {};
+  const receipts: any[] = [];
+  const pending = new Map<Hex, object>();
+  const mine = sender.toLowerCase();
+
+  for (const log of history) {
+    const a = log.args;
+    if (String(a.sender ?? a.payer).toLowerCase() !== mine) continue;
+    const category = a.category ? hexToString(a.category, { size: 32 }) : "";
+    if (log.eventName === "Deposited") {
+      a.categories.forEach((c: Hex, i: number) => {
+        const name = hexToString(c, { size: 32 });
+        running[name] = (running[name] ?? 0n) + a.amounts[i];
+      });
+    } else if (log.eventName === "Withdrawn") {
+      running[category] = (running[category] ?? 0n) - a.amount;
+    } else if (log.eventName === "ApprovalRequested") {
+      pending.set(a.billId, { billId: a.billId, ref: refs.get(a.billId), biller: a.biller, category, units: Number(a.amount), hash: log.transactionHash });
+    } else if (log.eventName === "BillRejected") {
+      pending.delete(a.billId);
+    } else {
+      pending.delete(a.billId);
+      const before = running[category] ?? 0n;
+      running[category] = before - a.amount;
+      receipts.unshift({
+        billId: a.billId,
+        ref: refs.get(a.billId),
+        biller: a.biller,
+        category,
+        units: Number(a.amount),
+        before: Number(before),
+        after: Number(before - a.amount),
+        hash: log.transactionHash,
+        billerSignature: a.billerSignature,
+      });
+    }
+  }
+
+  return {
+    sender,
+    agent,
+    block: Number(scanned),
+    walletUnits: Number(wallet),
+    pots: Object.fromEntries(CATEGORIES.map((c, i) => [c, Number(amounts[i])])),
+    mandate: {
+      status: !exists ? "none" : revoked ? "revoked" : Number(expiry) < Date.now() / 1000 ? "expired" : "active",
+      perBillCap: exists ? Number(perBillCap) : PER_BILL_CAP,
+      expiry: Number(expiry),
+      categories: CATEGORIES.filter((_, i) => allowed[i]),
+    },
+    receipts: receipts.slice(0, 20),
+    pending: [...pending.values()],
+  };
+}
