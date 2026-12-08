@@ -1,0 +1,11 @@
+{
+  "name": "@earnmark/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Addresses, demo data and plain-language copy shared by the web app and the agent service.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

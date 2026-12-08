@@ -1,4 +1,4 @@
-# Aevum Starter Kit. Run `make help` for the list.
+# Earnmark. Run `make help` for the list.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -36,8 +36,9 @@ test: ## Unit tests (local, no network)
 test-fork: ## Tests against the real tUSD8 on a local fork of Aevum (no funds needed)
 	cd contracts && forge test --match-path 'test/fork/*' --fork-url $(AEVUM_RPC) -vv
 
-check: build test test-fork ## Everything CI runs
+check: build test test-fork ## All checks, run locally before every push
 	pnpm -r typecheck
+	pnpm build
 
 anvil: ## Empty local chain (31337) with Aevum's EVM rules
 	anvil --hardfork shanghai
