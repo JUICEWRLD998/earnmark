@@ -149,8 +149,7 @@ Run the agent service and the web app (testnet keys needed for writes; reads wor
 
 ```bash
 cp agents/.env.example agents/.env      # fill in the values
-pnpm agents                             # http://localhost:8787/health, plus the Telegram bot
-pnpm build && pnpm --filter web start   # http://localhost:3000
+pnpm dev                                # web on :3000, agent service and Telegram bot on :8787
 ```
 
 | Variable | Used by | Purpose |

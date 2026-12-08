@@ -8,7 +8,8 @@
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "typecheck": "tsc --noEmit",
     "demo:run": "tsx --env-file-if-exists=.env src/demo-run.ts",
-    "eval": "tsx --env-file-if-exists=.env eval/run.ts"
+    "eval": "tsx --env-file-if-exists=.env eval/run.ts",
+    "dev": "tsx --env-file-if-exists=.env src/index.ts"
   },
   "dependencies": {
     "@earnmark/shared": "workspace:*",
