@@ -24,7 +24,7 @@ function Receipt({ r, fresh }: { r: ChainState["receipts"][number]; fresh: boole
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{biller?.name ?? short(r.biller)}</p>
           <p className="text-sm text-muted-foreground">
-            {r.ref ?? `Earlier bill ${short(r.billId, 8, 0)}`} · {biller ? "demo biller · verified" : "verified biller"}
+            {r.ref ? `Bill ${r.ref}` : "Earlier rehearsal"} · {biller ? "demo biller · verified" : "verified biller"}
           </p>
         </div>
         <div className="text-right">

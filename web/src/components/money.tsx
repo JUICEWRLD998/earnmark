@@ -61,5 +61,5 @@ export const short =(hex: string, head = 6, tail = 4) => `${hex.slice(0, head)}â
 
 /** Small caption that sits beside every naira figure. */
 export const DemoRate = ({ className }: { className?: string }) => (
-  <span className={cn("text-[11px] font-medium tracking-wide text-muted-foreground", className)}>demo rate</span>
+  <span className={cn("text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground", className)}>demo rate</span>
 );

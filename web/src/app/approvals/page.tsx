@@ -35,12 +35,12 @@ function AgentCard() {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
       <div className="flex items-center gap-4 p-5">
-        <span className="grid size-12 place-items-center rounded-full bg-[oklch(0.92_0.03_255)] text-base font-semibold text-[oklch(0.35_0.08_258)]">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[oklch(0.92_0.03_255)] text-base font-semibold text-[oklch(0.35_0.08_258)]">
           E
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Emeka&apos;s family agent</h2>
-          <p className="text-sm text-muted-foreground">Telegram · pays bills Emeka sends a photo of</p>
+          <h2 className="font-semibold">Emeka&apos;s agent</h2>
+          <p className="truncate text-sm text-muted-foreground">On Telegram · pays bills from photos</p>
         </div>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
@@ -121,7 +121,7 @@ export default function Approvals() {
         <h1 className="text-2xl font-semibold tracking-[-0.02em] md:text-3xl">Approvals</h1>
         <p className="mt-1 text-sm text-muted-foreground">Who can pay from your pots, and what is waiting for you.</p>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex flex-col gap-4">
           <Status />
           <AgentCard />

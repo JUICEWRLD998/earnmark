@@ -107,6 +107,50 @@ function PotCard({ c, i }: { c: Category; i: number }) {
   );
 }
 
+/** Phones: one card, one row per pot, like a banking app's account list. */
+function PotList() {
+  const { state } = useDemo();
+  return (
+    <section aria-label="Pots" className="overflow-hidden rounded-2xl border border-border bg-card shadow-card sm:hidden">
+      {CATS.map((c) => {
+        const meta = pots[c];
+        const units = state?.pots[c] ?? 0;
+        const cap = Math.max(startingPots[c], units);
+        const agentCan = state?.mandate.status === "active" && state.mandate.categories.includes(c);
+        return (
+          <div key={c} className="flex items-center gap-3.5 border-b border-border px-4 py-3.5 last:border-0">
+            <PotIcon category={c} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[15px] font-medium">{meta.label}</p>
+                {state ? (
+                  <span className="text-[15px] font-semibold">
+                    <Naira units={units} />
+                  </span>
+                ) : (
+                  <Skeleton className="h-5 w-20" />
+                )}
+              </div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <motion.div
+                  className="h-full origin-left rounded-full"
+                  style={{ background: meta.color }}
+                  initial={false}
+                  animate={{ scaleX: cap ? units / cap : 0 }}
+                  transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+                />
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {c === "CASH" ? "Only you can move it" : agentCan ? "Emeka's agent can pay bills" : meta.note}
+              </p>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function FundCard() {
   const { state, wallet, busy, fund } = useDemo();
   const short = state && state.walletUnits < NEEDED;
@@ -147,8 +191,8 @@ export default function Home() {
 
   return (
     <main className="mx-auto max-w-6xl px-5 pt-6 md:pt-10">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-5">
           <Status />
 
           <section>
@@ -186,11 +230,13 @@ export default function Home() {
 
           {empty && <FundCard />}
 
-          <section aria-label="Pots" className="grid gap-3 sm:grid-cols-3">
+          <section aria-label="Pots" className="hidden gap-3 sm:grid sm:grid-cols-3">
             {CATS.map((c, i) => (
               <PotCard key={c} c={c} i={i} />
             ))}
           </section>
+          <PotList />
+
 
           <AgentStrip />
 
