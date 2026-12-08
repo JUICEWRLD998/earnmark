@@ -37,8 +37,10 @@ export async function readRefusals(sender: Address, agent: Address): Promise<Ref
         let reason = reasons.get(tx.hash);
         if (!reason) {
           const before = BigInt(tx.blockNumber) - 1n;
-          reason = (await refusalOf(agent, earmark("payBill", args), before).catch(() => null)) ?? "Reverted";
-          reasons.set(tx.hash, reason);
+          const answer = await refusalOf(agent, earmark("payBill", args), before).catch(() => null);
+          // Cache only a real answer: after a network failure, ask again next time.
+          if (answer) reasons.set(tx.hash, answer);
+          reason = answer ?? "Reverted";
         }
         return { address: biller, reason, hash: tx.hash as Hex, at: Number(tx.timeStamp) * 1000 };
       }),
