@@ -38,9 +38,9 @@ function Account() {
       </span>
       <span
         className="relative grid size-8 place-items-center rounded-full bg-[oklch(0.9_0.04_60)] text-xs font-semibold text-[oklch(0.35_0.06_50)]"
-        title={wallet ? `Ngozi · demo wallet ${wallet.address}` : "Ngozi · read only"}
+        title={wallet ? `Test wallet ${wallet.address}` : "Ngozi · read only"}
       >
-        NA
+        {wallet && wallet.address !== "0x579c34Ed97F8e94db8798128413d6d6aadDd397a" ? "ME" : "NA"}
         {waiting > 0 && (
           <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-background bg-warning" />
         )}

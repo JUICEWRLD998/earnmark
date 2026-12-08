@@ -53,6 +53,18 @@ explorer `https://explorer-test.qday.info`.
 6. **Run the contract tests:** `git clone --recurse-submodules https://github.com/JUICEWRLD998/earnmark && cd earnmark/contracts && forge test --no-match-path 'test/fork/*'`
    Expected: `83 tests passed, 0 failed` across 7 suites (last run 2026-12-08).
 
+## Try it as a new user (no keys needed, once the app is running)
+
+Press **Open my account** (starter test money, 0.025 tUSD8), choose pot amounts and agent limits, issue a bill on
+the Billers page, ask your agent to pay it, then use **Try to scam your agent**. Each account has its own agent key
+derived in [agents/src/accounts.ts:12](agents/src/accounts.ts#L12). A scripted run of the same journey on
+2026-12-08 (`pnpm --filter agents account:run`):
+starter money https://explorer-test.qday.info/tx/0x71839c5b66add1a228f760a8c119d32ffb30333d6e643d5ffa36c2775feb2994 ,
+own agent allowed https://explorer-test.qday.info/tx/0xe0210fca93a4f4e68126b92f7d05d1e0f4a181443dc492f2e92ab03b42b0a90c ,
+issued bill paid https://explorer-test.qday.info/tx/0xfa4e71648473efc654651279fe45f7846fbc76bcabfe114db59a2e83f6acf6ab ,
+scam refused https://explorer-test.qday.info/tx/0xfcbb21b5905438e4f6aa25395c8750522c9b4f27aaede19d38adfb5217afe8b5 ,
+bill outside the mandate sent to approval https://explorer-test.qday.info/tx/0x162a89c0f1b73133444763ab8d0a354869edf1f9bbfb43c37bb5e0dcc81f02a7 .
+
 ## Requirements checklist (from the event page)
 
 | Requirement | Where |
@@ -74,8 +86,8 @@ explorer `https://explorer-test.qday.info`.
 |---|---|---|
 | Remittance earmarking for bills: money is bound to a category and can only leave to a verified biller | `payBill` [contracts/src/Earmark.sol:253](contracts/src/Earmark.sol#L253), `_checkBill` [:335](contracts/src/Earmark.sol#L335) | Read the function; tx in step 2 |
 | The guard is the contract, not the model: the planner may be fooled and the payment still fails | Eval runs the agent's real action for every message: [agents/eval/run.ts](agents/eval/run.ts) | 27/27 refused, 0 units to 22 addresses: [docs/AI_EVAL.md](docs/AI_EVAL.md) |
-| Agent pays another agent: the family agent buys the biller-signed bill over x402 | [agents/src/agent.ts:22](agents/src/agent.ts#L22) (client), [agents/src/biller.ts:94](agents/src/biller.ts#L94) (402 paywall and settle) | tx in step 3 |
-| ERC-8004 used as the payee allow-list, with reputation feedback after payment | `isVerifiedBiller` [Earmark.sol:309](contracts/src/Earmark.sol#L309); feedback [agents/src/agent.ts:105](agents/src/agent.ts#L105) | `cast call` in step 5 |
+| Agent pays another agent: the family agent buys the biller-signed bill over x402 | [agents/src/agent.ts:23](agents/src/agent.ts#L23) (client), [agents/src/biller.ts:95](agents/src/biller.ts#L95) (402 paywall and settle) | tx in step 3 |
+| ERC-8004 used as the payee allow-list, with reputation feedback after payment | `isVerifiedBiller` [Earmark.sol:309](contracts/src/Earmark.sol#L309); feedback [agents/src/agent.ts:109](agents/src/agent.ts#L109) | `cast call` in step 5 |
 
 ### Technical quality and platform integration (15)
 
@@ -134,7 +146,8 @@ env table, API reference (contract and HTTP), repo map, simulated parts, known l
 - Naira figures use a fixed demo rate, ₦120,000 = 1 tUSD8, labelled in the app.
 - Bill photos are synthetic ([agents/fixtures/bills](agents/fixtures/bills)).
 - Ngozi and Emeka are a persona built from the cited evidence.
-- Ngozi's wallet is a demo testnet key in the browser; signatures are real.
+- Visitor accounts and Ngozi's wallet are testnet keys in the browser; signatures are real.
+- Anyone can issue a bill for the demo billers from the Billers page; a real biller would sign in first.
 
 ## Known limits
 
@@ -142,7 +155,7 @@ env table, API reference (contract and HTTP), repo map, simulated parts, known l
 - Vision and planner models use OpenRouter free tiers (about 50 requests a day). In the 2026-12-08 eval the cap was
   hit mid-run: text messages fell back to the rule path and were still refused; the photo control errored that run
   and passed in the earlier run the same day.
-- Recent refusals shown in the app are held in memory; the refused transactions stay on chain.
+- Starter test money for new accounts is limited.
 - No ERC-4337 smart account; mandates are enforced in `Earmark.sol`, as the Aevum starter kit FAQ advises.
 - Billers receive tUSD8; no naira payout.
 

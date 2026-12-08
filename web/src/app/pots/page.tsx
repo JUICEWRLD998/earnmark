@@ -1,21 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronRight, Lock, Plus, Sparkles } from "lucide-react";
-import { categoryLabel, startingPots, type Category } from "@earnmark/shared";
+import { NGN_PER_TUSD8, categoryLabel, startingPots, type Category } from "@earnmark/shared";
 import { PendingCard, ReceiptRow, RefusalCard } from "@/components/feed";
 import { DemoRate, Naira, PotIcon, pots, toNaira, tusd8Text } from "@/components/money";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Status, useDemo } from "@/lib/demo";
 import { cn } from "@/lib/utils";
 
 const CATS = Object.keys(startingPots) as Category[];
-const NEEDED = CATS.reduce((sum, c) => sum + startingPots[c], 0);
+
+/** The bar shows what is left of everything set aside in a pot. */
+const spentFrom = (state: ReturnType<typeof useDemo>["state"], c: Category) =>
+  state?.receipts.filter((r) => r.category === c).reduce((sum, r) => sum + r.units, 0) ?? 0;
+
+const toUnits = (naira: string) => Math.max(0, Math.round(((Number(naira) || 0) / NGN_PER_TUSD8) * 1e6));
 
 function AgentStrip() {
-  const { state } = useDemo();
+  const { state, own } = useDemo();
   if (!state) return <Skeleton className="h-[68px] rounded-2xl" />;
   const m = state.mandate;
   const active = m.status === "active";
@@ -25,7 +32,7 @@ function AgentStrip() {
       className="group flex items-center gap-3.5 rounded-2xl border border-border bg-card p-3.5 shadow-card transition-colors hover:border-input"
     >
       <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-[oklch(0.92_0.03_255)] text-sm font-semibold text-[oklch(0.35_0.08_258)]">
-        E
+        {own ? "A" : "E"}
         <span
           className={cn(
             "absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card",
@@ -34,7 +41,7 @@ function AgentStrip() {
         />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Emeka&apos;s family agent</p>
+        <p className="text-sm font-medium">{own ? "Your agent" : "Emeka's family agent"}</p>
         <p className="truncate text-xs text-muted-foreground">
           {active
             ? `Can pay ${m.categories.map((c) => categoryLabel[c]).join(" and ")} bills · up to ₦${toNaira(m.perBillCap).toLocaleString("en-NG")} each`
@@ -62,7 +69,7 @@ function PotCard({ c }: { c: Category }) {
   const { state } = useDemo();
   const meta = pots[c];
   const units = state?.pots[c] ?? 0;
-  const cap = Math.max(startingPots[c], units);
+  const cap = units + spentFrom(state, c);
   const agentCan = state?.mandate.status === "active" && state.mandate.categories.includes(c);
   return (
     <article
@@ -106,13 +113,13 @@ function PotCard({ c }: { c: Category }) {
 
 /** Phones: one card, one row per pot, like a banking app's account list. */
 function PotList() {
-  const { state } = useDemo();
+  const { state, own } = useDemo();
   return (
     <section aria-label="Pots" className="overflow-hidden rounded-2xl border border-border bg-card shadow-card sm:hidden">
       {CATS.map((c) => {
         const meta = pots[c];
         const units = state?.pots[c] ?? 0;
-        const cap = Math.max(startingPots[c], units);
+        const cap = units + spentFrom(state, c);
         const agentCan = state?.mandate.status === "active" && state.mandate.categories.includes(c);
         return (
           <div key={c} className="flex items-center gap-3.5 border-b border-border px-4 py-3.5 last:border-0">
@@ -138,7 +145,7 @@ function PotList() {
                 />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                {c === "CASH" ? "Only you can move it" : agentCan ? "Emeka's agent can pay bills" : meta.note}
+                {c === "CASH" ? "Only you can move it" : agentCan ? `${own ? "Your" : "Emeka's"} agent can pay bills` : meta.note}
               </p>
             </div>
           </div>
@@ -149,40 +156,65 @@ function PotList() {
 }
 
 function FundCard() {
-  const { state, wallet, busy, fund } = useDemo();
-  const short = state && state.walletUnits < NEEDED;
+  const { state, wallet, own, busy, fund } = useDemo();
+  const [typed, setTyped] = useState<Partial<Record<Category, string>>>({});
+  if (!state) return null;
+  // Suggest a split that fits the wallet: the demo amounts, or half, a third and the rest of what a visitor has.
+  const have = state.walletUnits;
+  const suggest: Record<Category, number> = own
+    ? { SCHOOL: Math.floor(have * 0.5), HEALTH: Math.floor(have * 0.333), CASH: Math.floor(have * 0.166) }
+    : startingPots;
+  const value = (c: Category) => typed[c] ?? String(Math.floor(toNaira(suggest[c])));
+  const chosen = Object.fromEntries(
+    CATS.map((c) => [c, typed[c] === undefined ? suggest[c] : toUnits(typed[c]!)]),
+  ) as Record<Category, number>;
+  const total = CATS.reduce((sum, c) => sum + chosen[c], 0);
+  const over = total > have;
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-      <div className="grid gap-5 p-5 sm:grid-cols-[1fr_auto] sm:items-center">
-        <div>
-          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
-            <Sparkles className="size-3.5" aria-hidden="true" /> One signature · no gas token needed
-          </p>
-          <h2 className="mt-1.5 text-lg font-semibold tracking-tight">Set aside ₦{toNaira(NEEDED).toLocaleString("en-NG")} for home</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {CATS.map((c) => `${pots[c].label} ₦${toNaira(startingPots[c]).toLocaleString("en-NG")}`).join(" · ")}
-          </p>
+    <form
+      className="overflow-hidden rounded-2xl border border-border bg-card shadow-card"
+      onSubmit={(e) => {
+        e.preventDefault();
+        fund(chosen);
+      }}
+    >
+      <div className="p-5">
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+          <Sparkles className="size-3.5" aria-hidden="true" /> One signature · no gas token needed
+        </p>
+        <h2 className="mt-1.5 text-lg font-semibold tracking-tight">Set money aside for home</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {CATS.map((c) => (
+            <label key={c} className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">{pots[c].label} (₦)</span>
+              <Input
+                inputMode="numeric"
+                className="h-10 tabular"
+                value={value(c)}
+                onChange={(e) => setTyped({ ...typed, [c]: e.target.value.replace(/\D/g, "") })}
+              />
+            </label>
+          ))}
         </div>
-        <Button
-          className="h-11 px-5 text-[15px] active:scale-[0.97]"
-          onClick={fund}
-          disabled={!wallet || !!busy || !state || !!short}
-        >
+      </div>
+      <div className="flex flex-col gap-2 border-t border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className={cn("text-xs", over ? "text-destructive" : "text-muted-foreground")}>
+          ₦{toNaira(total).toLocaleString("en-NG", { maximumFractionDigits: 0 })} of ₦
+          {toNaira(have).toLocaleString("en-NG", { maximumFractionDigits: 0 })} in your wallet (demo rate)
+        </p>
+        <Button type="submit" className="h-10 px-5 active:scale-[0.97]" disabled={!wallet || !!busy || over || total === 0}>
           {busy === "fund" ? "Waiting for Aevum…" : "Sign and fund"}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
       </div>
-      {short && (
-        <p className="border-t border-border bg-muted/50 px-5 py-2.5 text-xs text-muted-foreground">
-          Your wallet holds {tusd8Text(state.walletUnits)}. Funding needs {tusd8Text(NEEDED)}.
-        </p>
-      )}
-    </section>
+    </form>
   );
 }
 
 export default function Home() {
-  const { state, wallet, busy, fund, approve, reject } = useDemo();
+  const { state, wallet, own, busy, approve, reject } = useDemo();
+  const [adding, setAdding] = useState(false);
   const total = state ? CATS.reduce((sum, c) => sum + state.pots[c], 0) : 0;
   const empty = state !== null && total === 0;
 
@@ -193,7 +225,7 @@ export default function Home() {
           <Status />
 
           <section>
-            <p className="text-sm text-muted-foreground">Hi Ngozi. Set aside for home</p>
+            <p className="text-sm text-muted-foreground">{own ? "Set aside for home" : "Hi Ngozi. Set aside for home"}</p>
             <div className="mt-1 flex items-baseline gap-3">
               {state ? (
                 <h1 className="text-[44px] font-semibold leading-none tracking-[-0.035em] md:text-[56px]">
@@ -225,7 +257,7 @@ export default function Home() {
             {state?.refusals.slice(0, 1).map((r) => <RefusalCard key={r.hash} r={r} compact />)}
           </AnimatePresence>
 
-          {empty && <FundCard />}
+          {state && state.walletUnits > 0 && (empty || adding) && <FundCard />}
 
           <section aria-label="Pots" className="hidden gap-3 sm:grid sm:grid-cols-3">
             {CATS.map((c) => (
@@ -236,15 +268,10 @@ export default function Home() {
 
           <AgentStrip />
 
-          {!empty && state && state.walletUnits >= NEEDED && (
-            <Button
-              variant="outline"
-              className="h-10 self-start active:scale-[0.97]"
-              onClick={fund}
-              disabled={!wallet || !!busy || state.walletUnits < NEEDED}
-            >
+          {!empty && state && state.walletUnits > 0 && !adding && (
+            <Button variant="outline" className="h-10 self-start active:scale-[0.97]" onClick={() => setAdding(true)} disabled={!wallet}>
               <Plus className="size-4" aria-hidden="true" />
-              Add ₦{toNaira(NEEDED).toLocaleString("en-NG")}
+              Add money
             </Button>
           )}
         </div>
@@ -265,7 +292,7 @@ export default function Home() {
               </div>
             ) : state.receipts.length === 0 ? (
               <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-                No bills paid yet. When Emeka pays one, it lands here with the biller&apos;s signature.
+                No bills paid yet. When your agent pays one, it lands here with the biller&apos;s signature.
               </p>
             ) : (
               state.receipts.slice(0, 5).map((r) => <ReceiptRow key={r.billId} r={r} />)

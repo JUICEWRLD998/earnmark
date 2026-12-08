@@ -24,7 +24,7 @@ function Receipt({ r, fresh }: { r: ChainState["receipts"][number]; fresh: boole
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{biller?.name ?? short(r.biller)}</p>
           <p className="text-sm text-muted-foreground">
-            {r.ref ? `Bill ${r.ref}` : "Earlier rehearsal"} · {biller ? "demo biller · verified" : "verified biller"}
+            {r.ref ? `Bill ${r.ref}` : "Signed bill"} · {biller ? "demo biller · verified" : "verified biller"}
           </p>
         </div>
         <div className="text-right">
@@ -96,7 +96,7 @@ export default function Receipts() {
           <div className="rounded-2xl border border-dashed border-input px-5 py-12 text-center">
             <p className="font-medium">No bills paid yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              When Emeka pays a bill, its receipt appears here within seconds.
+              When your agent pays a bill, its receipt appears here within seconds.
             </p>
             <Link href="/biller" className="mt-4 inline-block text-sm font-medium underline underline-offset-4">
               See the open bills

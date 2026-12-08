@@ -77,7 +77,7 @@ const NEEDS_SENDER = new Set(["OverPerBillCap", "CategoryNotInMandate", "Insuffi
 const SHOW_ON_CHAIN = new Set(["NotAVerifiedBiller", "MandateRevokedError", "BadBillerSignature"]);
 
 /** Refusals since the service started, newest first. Each one links to its mined transaction. */
-export const refusals: { address: Address; reason: string; hash: Hex; at: number }[] = [];
+export const refusals: { sender: Address; address: Address; reason: string; hash: Hex; at: number }[] = [];
 
 export async function payBill(bill: Bill, signature: Hex): Promise<Outcome> {
   const agent = agentFor(bill.payer);
@@ -100,7 +100,7 @@ export async function payBill(bill: Bill, signature: Hex): Promise<Outcome> {
   if (!SHOW_ON_CHAIN.has(refusal)) return { kind: "refused", reason: refusal };
   // An explicit gas limit skips the wallet's own check, so the refusal is mined with status 0.
   const { hash } = await send(agent, call, 400_000n);
-  refusals.unshift({ address: bill.biller, reason: refusal, hash, at: Date.now() });
+  refusals.unshift({ sender: bill.payer, address: bill.biller, reason: refusal, hash, at: Date.now() });
   refusals.splice(10);
   return { kind: "refused", reason: refusal, hash };
 }

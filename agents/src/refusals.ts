@@ -15,7 +15,24 @@ export type Refusal = { address: Address; reason: string; hash: Hex; at: number 
 
 const reasons = new Map<Hex, string>();
 
+// The web app asks every few seconds; the explorer does not need to be asked that often.
+const lists = new Map<string, { at: number; list: Promise<Refusal[]> }>();
+
 export async function readRefusals(sender: Address, agent: Address): Promise<Refusal[]> {
+  const key = `${sender}:${agent}`;
+  let cached = lists.get(key);
+  if (!cached || Date.now() - cached.at > 6_000) {
+    cached = { at: Date.now(), list: fromExplorer(sender, agent) };
+    lists.set(key, cached);
+  }
+  const found = await cached.list;
+  // The explorer indexes a few seconds late, so add this instance's newest refusals.
+  const seen = new Set(found.map((r) => r.hash));
+  const mine = recent.filter((r) => r.sender === sender && !seen.has(r.hash));
+  return [...mine, ...found].sort((a, b) => b.at - a.at).slice(0, 10);
+}
+
+async function fromExplorer(sender: Address, agent: Address): Promise<Refusal[]> {
   let found: Refusal[] = [];
   try {
     const failedBills: { tx: any; args: readonly unknown[]; biller: Address }[] = [];
@@ -48,7 +65,5 @@ export async function readRefusals(sender: Address, agent: Address): Promise<Ref
   } catch {
     // Explorer down: fall back to what this instance has seen itself.
   }
-  // The explorer indexes a few seconds late, so add this instance's newest refusals.
-  const seen = new Set(found.map((r) => r.hash));
-  return [...recent.filter((r) => !seen.has(r.hash)), ...found].sort((a, b) => b.at - a.at).slice(0, 10);
+  return found;
 }

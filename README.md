@@ -14,6 +14,20 @@ Built for the Aevum Builder Challenge #1 (QDay). Every payment, refusal and rece
 | Proof | [scam refused on chain](https://explorer-test.qday.info/tx/0xaec6ab60e327ee061457b5cd61bb1e68c581da9d2771ef4b0b8f2ed6acab4e78) · [hospital bill paid](https://explorer-test.qday.info/tx/0xf27626f0015c976ce113f5b4a78c01b77de87ed0e45d0091e8585c9a04ea2860) · [agent buys the signed bill over x402](https://explorer-test.qday.info/tx/0x931c55450992504bf48aedaf20178bc9bab9b8cfb8cf6a2b322e8d4d307d4cc7) · [refused after revoke](https://explorer-test.qday.info/tx/0x1b1f89cf2a1dad95f5e1636913a8504e31b23338cb3426277c2e441dc8477203) |
 | AI eval | [docs/AI_EVAL.md](docs/AI_EVAL.md): 27/27 scam and injection messages refused, **0 tUSD8** reached any of 22 scam addresses, measured on chain |
 
+## Try it with your own account
+
+No wallet app, no key to paste.
+
+1. Open the app and press **Open my account**. You get ₦3,000 of test money (0.025 tUSD8).
+2. **Home:** choose how much goes to School, Health and Cash. One signature.
+3. **Approvals:** choose which pots your agent may pay from, the most per bill, and for how long. One signature.
+4. **Billers:** issue a bill for any amount (try ₦600), then **Ask my agent to pay**, or send it to the Telegram agent.
+5. **Approvals:** **Try to scam your agent** with any address. The contract refuses, with a transaction link.
+6. Optional: **Get my private link** connects your own Telegram chat to your account.
+
+Each account gets its own agent key, so one person's agent cannot act for another. Test money is limited: if it has
+run out, the app says so. The same journey runs from the command line: `pnpm --filter agents account:run`.
+
 ## The problem
 
 Ngozi is a nurse in Manchester. Her mother and her brother Emeka live in Enugu. Every month she sends money home for
@@ -101,8 +115,8 @@ flowchart LR
 |---|---|---|
 | tUSD8 with EIP-3009 | Deposits use `receiveWithAuthorization`, so the sender signs and never needs tQDAY | [Earmark.sol `deposit`](contracts/src/Earmark.sol#L174), [deposit tx](https://explorer-test.qday.info/tx/0x004bfe770591540c5c1f46b9a4229b06e8d35161b55199cb82f8a7509316605f) |
 | ERC-8004 Identity + Validation | A biller is payable only if registered and validated by the attestor | [`isVerifiedBiller`](contracts/src/Earmark.sol#L309), [attest tx](https://explorer-test.qday.info/tx/0x258f0967b3602324d12ade1094d032da8eeb42506d1f47ee197c607035365d5f) |
-| ERC-8004 Reputation | The agent leaves feedback on the biller after each paid bill | [agents/src/agent.ts:105](agents/src/agent.ts#L105) |
-| x402 (exact scheme) | Agent-to-agent: the family agent pays the biller's agent for the signed bill, settled on Aevum | [biller.ts](agents/src/biller.ts#L94), [fee tx](https://explorer-test.qday.info/tx/0x931c55450992504bf48aedaf20178bc9bab9b8cfb8cf6a2b322e8d4d307d4cc7) |
+| ERC-8004 Reputation | The agent leaves feedback on the biller after each paid bill | [agents/src/agent.ts:109](agents/src/agent.ts#L109) |
+| x402 (exact scheme) | Agent-to-agent: the family agent pays the biller's agent for the signed bill, settled on Aevum | [biller.ts](agents/src/biller.ts#L95), [fee tx](https://explorer-test.qday.info/tx/0x931c55450992504bf48aedaf20178bc9bab9b8cfb8cf6a2b322e8d4d307d4cc7) |
 | Budgets, scope, expiry, revoke | Written into our own contract, as the starter kit FAQ advises (no bundler or paymaster is officially supported on Aevum) | [`grantMandate`](contracts/src/Earmark.sol#L203), [`payBill`](contracts/src/Earmark.sol#L253), [`revokeMandate`](contracts/src/Earmark.sol#L229) |
 | Shanghai EVM, legacy txs, 1,000-block log cap | `evm_version = shanghai`, bytecode checked by `tools/check-shanghai.mjs`; state reader scans logs in 1,000-block windows | [foundry.toml](contracts/foundry.toml), [agents/src/state.ts](agents/src/state.ts) |
 
@@ -184,6 +198,10 @@ calls `payBill` and `requestApproval` itself.
 | `GET /health` | `ok` |
 | `GET /state?sender=0x…` | Pots, mandate, receipts, pending bills, refusals, wallet balance |
 | `POST /relay/:action` | `deposit`, `grant`, `revoke`, `approve`, `reject`, `withdraw`; returns `{ ok, hash }` |
+| `POST /start` | Starter test money for a new address |
+| `POST /issue` | The demo biller issues a bill: `{ biller, amount }` in naira |
+| `POST /link` | Telegram link for an account (signed by the account) |
+| `POST /pay` | The sender asks their agent to pay a bill reference or an address (signed by the sender) |
 | `GET /biller/:id/bill/:ref?payer=0x…` | `402` with x402 terms; with `X-PAYMENT`, the signed bill and `X-PAYMENT-RESPONSE` |
 
 ## Repo map
@@ -204,7 +222,9 @@ tools/       Shanghai bytecode check, ABI generator
 - Naira amounts use a fixed demo rate, ₦120,000 = 1 tUSD8, labelled beside every figure.
 - Bill photos are synthetic documents ([agents/fixtures/bills](agents/fixtures/bills)).
 - Ngozi and Emeka are a persona built from the evidence above.
-- Ngozi's wallet is a demo testnet key loaded into the browser (from a `#key=` link, kept in local storage). It
+- The biller desk lets anyone issue a bill for the demo billers; a real biller would sign in first. The money can
+  still only reach that biller.
+- Visitor accounts and Ngozi's wallet are testnet keys held in the browser. Ngozi's is a demo testnet key loaded into the browser (from a `#key=` link, kept in local storage). It
   signs real EIP-712 and EIP-3009 messages.
 
 ## Known limits
@@ -212,8 +232,7 @@ tools/       Shanghai bytecode check, ABI generator
 - Not hosted yet; runs locally against the live testnet.
 - The vision and planner models are OpenRouter free tiers, capped at about 50 requests a day. When the cap is hit,
   photo reading stops; text requests fall back to a rule path and scams are still refused by the contract.
-- Recent refusals shown in the app are kept in memory and clear when the service restarts (the refused
-  transactions stay on chain).
+- Starter test money for new accounts is limited.
 - No ERC-4337 smart account: mandates are enforced by `Earmark.sol` with the agent as `msg.sender`.
 - No naira payout to billers; billers receive tUSD8.
 

@@ -74,6 +74,7 @@ export async function readState(sender: Address) {
   syncing ??= sync().finally(() => (syncing = undefined));
   await syncing;
   const agent = agentFor(sender).address;
+  const refused = readRefusals(sender, agent);
 
   const [amounts, mandate, allowed, wallet] = await Promise.all([
     Promise.all(CATEGORIES.map((c) => read<bigint>("pots", [sender, categoryId(c)]))),
@@ -136,6 +137,6 @@ export async function readState(sender: Address) {
     },
     receipts: receipts.slice(0, 20),
     pending: [...pending.values()],
-    refusals: await readRefusals(sender, agent),
+    refusals: await refused,
   };
 }
