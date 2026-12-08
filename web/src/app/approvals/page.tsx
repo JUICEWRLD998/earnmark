@@ -1,73 +1,156 @@
 "use client";
 
-import { PER_BILL_CAP, categoryLabel, naira, refusalText, txUrl } from "@earnmark/shared";
+import { AnimatePresence, motion } from "motion/react";
+import { CalendarClock, Check, Gauge, ShieldCheck, ShieldOff, X } from "lucide-react";
+import { PER_BILL_CAP, categoryLabel, type Category } from "@earnmark/shared";
+import { PendingCard, RefusalCard } from "@/components/feed";
+import { PotIcon, toNaira } from "@/components/money";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Status, useDemo } from "@/lib/demo";
+import { cn } from "@/lib/utils";
 
-export default function Approvals() {
-  const { state, wallet, busy, grant, revoke, approve, reject } = useDemo();
-  const locked = !wallet || !!busy || !state;
-  const status = state?.mandate.status;
+const ALL: Category[] = ["SCHOOL", "HEALTH", "CASH"];
+const OFFERED: Category[] = ["HEALTH", "SCHOOL"];
+
+function Rule({ icon: Icon, label, value }: { icon: typeof Gauge; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+      <span className="flex-1 text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium tabular">{value}</span>
+    </div>
+  );
+}
+
+function AgentCard() {
+  const { state, wallet, busy, grant, revoke } = useDemo();
+  if (!state) return <Skeleton className="h-80 rounded-2xl" />;
+  const m = state.mandate;
+  const active = m.status === "active";
+  const allowed = active ? m.categories : OFFERED;
+  const locked = !wallet || !!busy;
+  const until = active ? new Date(m.expiry * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "30 days";
 
   return (
-    <main className="shell">
-      <section className="page-head">
-        <div>
-          <p className="eyebrow">Permissions</p>
-          <h1>Who can pay</h1>
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
+      <div className="flex items-center gap-4 p-5">
+        <span className="grid size-12 place-items-center rounded-full bg-[oklch(0.92_0.03_255)] text-base font-semibold text-[oklch(0.35_0.08_258)]">
+          E
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">Emeka&apos;s family agent</h2>
+          <p className="text-sm text-muted-foreground">Telegram · pays bills Emeka sends a photo of</p>
         </div>
-      </section>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={m.status}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.2 }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+              active ? "bg-success-soft text-success" : m.status === "revoked" ? "bg-danger-soft text-destructive" : "bg-muted text-muted-foreground",
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", active ? "bg-success" : m.status === "revoked" ? "bg-destructive" : "bg-muted-foreground/50")} />
+            {active ? "Active" : m.status === "revoked" ? "Switched off" : m.status === "expired" ? "Expired" : "Not allowed yet"}
+          </motion.span>
+        </AnimatePresence>
+      </div>
 
-      <Status />
+      <div className="border-t border-border px-5 pt-4">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{active ? "Allowed" : "You are allowing"}</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+          {ALL.map((c) => {
+            const on = allowed.includes(c);
+            return (
+              <li
+                key={c}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm",
+                  on ? "border-border bg-background" : "border-dashed border-border text-muted-foreground",
+                )}
+              >
+                <PotIcon category={c} size="sm" />
+                <span className="flex-1 font-medium">{categoryLabel[c]}</span>
+                {on ? (
+                  <Check className="size-4 text-success" aria-label="allowed" />
+                ) : (
+                  <X className="size-4 text-muted-foreground/60" aria-label="not allowed" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-2 divide-y divide-border">
+          <Rule icon={Gauge} label="Most per bill" value={`₦${toNaira(active ? m.perBillCap : PER_BILL_CAP).toLocaleString("en-NG")}`} />
+          <Rule icon={ShieldCheck} label="Pays only" value="Verified billers, signed bills" />
+          <Rule icon={CalendarClock} label={active ? "Until" : "For"} value={until} />
+        </div>
+      </div>
 
-      <section className="card">
-        <h2>Emeka&apos;s family agent</h2>
-        <p className="sub">
-          Health and School only. Up to {naira(state?.mandate.perBillCap ?? PER_BILL_CAP)} (demo rate) per bill, for 30 days.
+      <div className="flex flex-col gap-2 border-t border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-muted-foreground">
+          {active ? "Switching off works from the next block, even mid-conversation." : "Anything above the limit comes to you first."}
         </p>
-        {status === "active" ? (
-          <button type="button" className="btn warn" onClick={revoke} disabled={locked}>
-            Revoke agent
-          </button>
+        {active ? (
+          <Button variant="destructive" className="h-10 active:scale-[0.97]" onClick={revoke} disabled={locked}>
+            <ShieldOff className="size-4" aria-hidden="true" />
+            {busy === "revoke" ? "Switching off…" : "Switch agent off"}
+          </Button>
         ) : (
-          <>
-            {status === "revoked" && <p className="sub">Revoked. {refusalText.MandateRevokedError}</p>}
-            {status === "expired" && <p className="sub">The permission has expired.</p>}
-            <button type="button" className="btn" onClick={grant} disabled={locked}>
-              Sign and allow
-            </button>
-          </>
+          <Button className="h-10 active:scale-[0.97]" onClick={grant} disabled={locked}>
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            {busy === "grant" ? "Waiting for Aevum…" : "Sign and allow"}
+          </Button>
         )}
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      {state?.pending.map((p) => (
-        <section className="card" key={p.billId}>
-          <h2>Waiting for you: {p.ref ?? "bill"}</h2>
-          <p className="sub">
-            {naira(p.units)} (demo rate) from {categoryLabel[p.category]}. A verified biller signed it, but it is outside the
-            agent&apos;s limit.
-          </p>
-          <div className="row">
-            <button type="button" className="btn small" onClick={() => approve(p.billId)} disabled={locked}>
-              Approve and pay
-            </button>
-            <button type="button" className="btn secondary small" onClick={() => reject(p.billId)} disabled={locked}>
-              Reject
-            </button>
-          </div>
-        </section>
-      ))}
+export default function Approvals() {
+  const { state, wallet, busy, approve, reject } = useDemo();
+  const quiet = state && state.pending.length === 0 && state.refusals.length === 0;
 
-      {state?.refusals.map((r) => (
-        <section className="notice bad" key={r.hash}>
-          <strong>
-            Refused: {r.address.slice(0, 6)}…{r.address.slice(-4)}
-          </strong>
-          <span>{(refusalText as Record<string, string>)[r.reason] ?? r.reason} Nothing left your pots.</span>
-          <a href={txUrl(r.hash)} target="_blank" rel="noreferrer">
-            See the refused transaction
-          </a>
+  return (
+    <main className="mx-auto max-w-6xl px-5 pt-6 md:pt-10">
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] md:text-3xl">Approvals</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Who can pay from your pots, and what is waiting for you.</p>
+      </header>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex flex-col gap-4">
+          <Status />
+          <AgentCard />
+        </div>
+        <section className="flex flex-col gap-3" aria-label="Needs your attention">
+          <h2 className="px-1 text-sm font-semibold">Needs your attention</h2>
+          <AnimatePresence initial={false} mode="popLayout">
+            {state?.pending.map((p) => (
+              <PendingCard
+                key={p.billId}
+                p={p}
+                onApprove={() => approve(p.billId)}
+                onReject={() => reject(p.billId)}
+                locked={!wallet || !!busy}
+                busy={busy}
+              />
+            ))}
+            {state?.refusals.map((r) => <RefusalCard key={r.hash} r={r} />)}
+          </AnimatePresence>
+          {!state && <Skeleton className="h-32 rounded-2xl" />}
+          {quiet && (
+            <div className="rounded-2xl border border-dashed border-input px-5 py-10 text-center">
+              <ShieldCheck className="mx-auto size-6 text-success" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium">All clear</p>
+              <p className="mt-1 text-sm text-muted-foreground">Bills above the limit and blocked payments show up here.</p>
+            </div>
+          )}
         </section>
-      ))}
+      </div>
     </main>
   );
 }

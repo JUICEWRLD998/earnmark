@@ -18,6 +18,10 @@ import {
   tokenDomain,
 } from "@earnmark/shared/protocol";
 import { encodeAbiParameters, keccak256, toHex, type Address, type Hex } from "viem";
+import { toast } from "sonner";
+import { KeyRound, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 
 const SERVICE = process.env.NEXT_PUBLIC_AGENTS_URL || "http://localhost:8787";
@@ -28,7 +32,7 @@ export interface ChainState {
   agent: Address;
   walletUnits: number;
   pots: Record<Category, number>;
-  mandate: { status: "none" | "active" | "revoked" | "expired"; perBillCap: number; categories: Category[] };
+  mandate: { status: "none" | "active" | "revoked" | "expired"; perBillCap: number; expiry: number; categories: Category[] };
   receipts: { billId: Hex; ref?: string; biller: Address; category: Category; units: number; before: number; after: number; hash: Hex; billerSignature: Hex }[];
   pending: { billId: Hex; ref?: string; biller: Address; category: Category; units: number; hash: Hex }[];
   refusals: { address: Address; reason: string; hash: Hex; at: number }[];
@@ -50,6 +54,14 @@ interface Demo {
 }
 
 const Context = createContext<Demo | null>(null);
+
+const DONE: Record<string, string> = {
+  fund: "Pots funded",
+  grant: "Emeka's agent can pay",
+  revoke: "Agent switched off",
+  approve: "Bill approved and paid",
+  reject: "Bill rejected",
+};
 
 const nowSeconds = () => BigInt(Math.floor(Date.now() / 1000));
 const newNonce = () => BigInt(Date.now());
@@ -101,6 +113,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!wallet || !state || busy) return;
     setBusy(label);
     setLast(null);
+    const id = toast.loading("Signed. Waiting for Aevum…");
     try {
       const body = await sign(wallet, state);
       const res = await fetch(`${SERVICE}/relay/${action}`, {
@@ -109,10 +122,23 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify(body, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
       });
       const out = await res.json();
-      setLast(out.ok ? { hash: out.hash } : { error: (refusalText as Record<string, string>)[out.error] ?? `Not done (${out.error}).` });
+      if (out.ok) {
+        setLast({ hash: out.hash });
+        toast.success(DONE[label] ?? "Done", {
+          id,
+          description: "Confirmed on Aevum testnet",
+          action: { label: "View", onClick: () => window.open(txUrl(out.hash), "_blank", "noopener") },
+        });
+      } else {
+        const error = (refusalText as Record<string, string>)[out.error] ?? `Not done (${out.error}).`;
+        setLast({ error });
+        toast.error("Not done", { id, description: error });
+      }
       await refresh();
     } catch {
-      setLast({ error: "The service did not answer. Check the receipts before trying again." });
+      const error = "The service did not answer. Check your receipts before trying again.";
+      setLast({ error });
+      toast.error("No answer", { id, description: error });
     } finally {
       setBusy(null);
     }
@@ -188,50 +214,51 @@ export function useDemo(): Demo {
   return demo;
 }
 
-/** Shown on every sender page: service state, read-only notice and the result of the last signature. */
+/** Service and wallet notices. Results of actions arrive as toasts. */
 export function Status() {
-  const { state, offline, wallet, loadKey, busy, last } = useDemo();
+  const { offline, wallet, loadKey } = useDemo();
   const [key, setKey] = useState("");
   const [bad, setBad] = useState(false);
 
   return (
     <>
-      {offline && <div className="notice warn">The service is not answering. Figures may be old.</div>}
-      {!state && !offline && <div className="notice">Reading the chain…</div>}
+      {offline && (
+        <div className="flex items-center gap-3 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm" role="status">
+          <WifiOff className="size-4 shrink-0 text-warning" aria-hidden="true" />
+          The service is not answering. Figures may be out of date.
+        </div>
+      )}
       {!wallet && (
         <form
-          className="card info"
+          className="flex flex-col gap-3 rounded-xl border border-dashed border-input bg-card/60 p-4 sm:flex-row sm:items-center"
           onSubmit={(e) => {
             e.preventDefault();
             setBad(!loadKey(key));
           }}
         >
-          <p className="sub">Read only. To sign as Ngozi, load the demo wallet (testnet key only).</p>
-          <div className="row">
-            <input className="field" type="password"value={key} onChange={(e) => setKey(e.target.value)} aria-label="Demo wallet key" placeholder="0x…" autoComplete="off" />
-            <button type="submit" className="btn secondary small">
-              Load
-            </button>
+          <div className="flex flex-1 items-start gap-3">
+            <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Read only.</span> Load the demo wallet to sign as Ngozi. Testnet
+              key only.
+              {bad && <span className="block text-destructive">That is not a key.</span>}
+            </p>
           </div>
-          {bad && <p className="sub">That is not a key.</p>}
+          <div className="flex gap-2">
+            <Input
+              type="password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              aria-label="Demo wallet key"
+              placeholder="0x…"
+              autoComplete="off"
+              className="h-9 sm:w-48"
+            />
+            <Button type="submit" variant="outline" className="h-9">
+              Load
+            </Button>
+          </div>
         </form>
-      )}
-      {busy && (
-        <div className="notice" role="status">
-          Signed. Waiting for the chain…
-        </div>
-      )}
-      {last?.error && (
-        <div className="notice bad" role="alert">
-          {last.error}
-        </div>
-      )}
-      {last?.hash && (
-        <div className="notice good" role="status">
-          <a href={txUrl(last.hash)} target="_blank" rel="noreferrer">
-            Done. See the transaction
-          </a>
-        </div>
       )}
     </>
   );
