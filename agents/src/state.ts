@@ -1,8 +1,9 @@
 /** What the sender's app shows. Everything is read from the chain; nothing is stored here. */
-import { getLogsChunked } from "@aevum-kit/aevum";
+import { MAX_LOG_RANGE } from "@aevum-kit/aevum";
 import { PER_BILL_CAP, addresses, demoBills, type Category } from "@earnmark/shared";
 import { categoryId, earmarkAbi } from "@earnmark/shared/protocol";
 import { getAbiItem, hexToString, type AbiEvent, type Address, type Hex } from "viem";
+import { refusals } from "./agent";
 import { billId } from "./biller";
 import { account, pub, tokenAbi } from "./chain";
 
@@ -21,9 +22,16 @@ async function sync() {
   scanned ??= (await pub.getTransactionReceipt({ hash: DEPLOY_TX })).blockNumber - 1n;
   const head = await pub.getBlockNumber();
   if (head <= scanned) return;
+  // One request per 1,000-block window (Aevum's limit) for all five events, a few windows at a time.
+  const starts: bigint[] = [];
+  for (let from = scanned + 1n; from <= head; from += MAX_LOG_RANGE) starts.push(from);
   const fresh: any[] = [];
-  for (const event of events) {
-    fresh.push(...(await getLogsChunked(pub, { address: addresses.earmark, event, fromBlock: scanned + 1n, toBlock: head })));
+  for (let i = 0; i < starts.length; i += 5) {
+    const windows = starts.slice(i, i + 5).map((fromBlock) => {
+      const end = fromBlock + MAX_LOG_RANGE - 1n;
+      return pub.getLogs({ address: addresses.earmark, events, fromBlock, toBlock: end < head ? end : head });
+    });
+    fresh.push(...(await Promise.all(windows)).flat());
   }
   fresh.sort((a, b) => Number(a.blockNumber - b.blockNumber) || a.logIndex - b.logIndex);
   history.push(...fresh);
@@ -99,5 +107,6 @@ export async function readState(sender: Address) {
     },
     receipts: receipts.slice(0, 20),
     pending: [...pending.values()],
+    refusals,
   };
 }

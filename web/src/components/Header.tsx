@@ -26,7 +26,7 @@ export function Header() {
             </Link>
           ))}
         </nav>
-        <span className="pill">Preview · sample data</span>
+        <span className="pill">Aevum testnet</span>
       </div>
     </header>
   );

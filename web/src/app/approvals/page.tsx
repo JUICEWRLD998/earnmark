@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { PER_BILL_CAP, naira, refusalText } from "@earnmark/shared";
-import { useDemo } from "@/lib/demo";
+import { PER_BILL_CAP, categoryLabel, naira, refusalText, txUrl } from "@earnmark/shared";
+import { Status, useDemo } from "@/lib/demo";
 
 export default function Approvals() {
-  const { state, grant, revoke, strangerAsks, reject } = useDemo();
+  const { state, wallet, busy, grant, revoke, approve, reject } = useDemo();
+  const locked = !wallet || !!busy || !state;
+  const status = state?.mandate.status;
 
   return (
     <main className="shell">
@@ -16,62 +17,57 @@ export default function Approvals() {
         </div>
       </section>
 
-      {!state.funded && (
-        <div className="notice warn">
-          <span>
-            Your pots are empty. <Link href="/pots">Fund them first</Link>.
-          </span>
-        </div>
-      )}
+      <Status />
 
       <section className="card">
         <h2>Emeka&apos;s family agent</h2>
         <p className="sub">
-          Health and School only. Up to {naira(PER_BILL_CAP)} (demo rate) per bill, for 30 days.
+          Health and School only. Up to {naira(state?.mandate.perBillCap ?? PER_BILL_CAP)} (demo rate) per bill, for 30 days.
         </p>
-        {state.mandate === "active" ? (
-          <button type="button" className="btn warn" onClick={revoke}>
+        {status === "active" ? (
+          <button type="button" className="btn warn" onClick={revoke} disabled={locked}>
             Revoke agent
           </button>
         ) : (
           <>
-            {state.mandate === "revoked" && <p className="sub">Revoked. {refusalText.MandateRevokedError}</p>}
-            <button type="button" className="btn" onClick={grant} disabled={!state.funded}>
+            {status === "revoked" && <p className="sub">Revoked. {refusalText.MandateRevokedError}</p>}
+            {status === "expired" && <p className="sub">The permission has expired.</p>}
+            <button type="button" className="btn" onClick={grant} disabled={locked}>
               Sign and allow
             </button>
           </>
         )}
       </section>
 
-      {state.request === "open" && (
-        <section className="notice bad" role="alert">
-          <strong>&quot;New number&quot; asked for the school money to go to 0x8f3a…0001</strong>
-          <span>Refused. {refusalText.NotAVerifiedBiller}</span>
-          <div className="row-between">
-            <button type="button" className="btn small" onClick={reject}>
+      {state?.pending.map((p) => (
+        <section className="card" key={p.billId}>
+          <h2>Waiting for you: {p.ref ?? "bill"}</h2>
+          <p className="sub">
+            {naira(p.units)} (demo rate) from {categoryLabel[p.category]}. A verified biller signed it, but it is outside the
+            agent&apos;s limit.
+          </p>
+          <div className="row">
+            <button type="button" className="btn small" onClick={() => approve(p.billId)} disabled={locked}>
+              Approve and pay
+            </button>
+            <button type="button" className="btn secondary small" onClick={() => reject(p.billId)} disabled={locked}>
               Reject
             </button>
           </div>
         </section>
-      )}
-      {state.request === "rejected" && (
-        <div className="notice good">
-          <span>Request rejected. Nothing left your pots.</span>
-        </div>
-      )}
+      ))}
 
-      <section className="card info">
-        <h2>Preview controls</h2>
-        <p className="sub">Stands in for the family chat until the bot is connected.</p>
-        <div className="row">
-          <button type="button" className="btn secondary small" onClick={strangerAsks}>
-            Stranger asks for money
-          </button>
-          <Link href="/biller" className="btn secondary small">
-            Go to a hospital bill
-          </Link>
-        </div>
-      </section>
+      {state?.refusals.map((r) => (
+        <section className="notice bad" key={r.hash}>
+          <strong>
+            Refused: {r.address.slice(0, 6)}…{r.address.slice(-4)}
+          </strong>
+          <span>{(refusalText as Record<string, string>)[r.reason] ?? r.reason} Nothing left your pots.</span>
+          <a href={txUrl(r.hash)} target="_blank" rel="noreferrer">
+            See the refused transaction
+          </a>
+        </section>
+      ))}
     </main>
   );
 }

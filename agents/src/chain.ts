@@ -16,7 +16,7 @@ import {
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
 
 const transport = http(process.env.AEVUM_RPC || undefined, { retryCount: 3, retryDelay: 500 });
-export const pub = createPublicClient({ chain: aevumTestnet, transport });
+export const pub = createPublicClient({ chain: aevumTestnet, transport, batch: { multicall: true } });
 
 export const tokenAbi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
