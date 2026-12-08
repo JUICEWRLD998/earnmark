@@ -87,7 +87,17 @@ function AppNav() {
           );
         })}
       </nav>
+    </>
+  );
+}
 
+/** Phone tab bar. Lives outside the header: the header's blur would pin a fixed child to the header. */
+function TabBar() {
+  const pathname = usePathname();
+  const { state } = useDemo();
+  const waiting = state?.pending.length ?? 0;
+  return (
+    <>
       <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
@@ -149,6 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className={cn("flex-1", inApp && "pb-20 md:pb-0")}>{children}</div>
+      {inApp && <TabBar />}
 
       <footer className={cn("border-t border-border/70", inApp && "mb-16 md:mb-0")}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-xs text-muted-foreground">

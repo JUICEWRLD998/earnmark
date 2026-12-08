@@ -58,17 +58,14 @@ function AgentStrip() {
   );
 }
 
-function PotCard({ c, i }: { c: Category; i: number }) {
+function PotCard({ c }: { c: Category }) {
   const { state } = useDemo();
   const meta = pots[c];
   const units = state?.pots[c] ?? 0;
   const cap = Math.max(startingPots[c], units);
   const agentCan = state?.mandate.status === "active" && state.mandate.categories.includes(c);
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1], delay: i * 0.05 }}
+    <article
       className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-card"
     >
       <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: meta.color }} aria-hidden="true" />
@@ -103,7 +100,7 @@ function PotCard({ c, i }: { c: Category; i: number }) {
         />
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground tabular">{tusd8Text(units)}</p>
-    </motion.article>
+    </article>
   );
 }
 
@@ -231,16 +228,15 @@ export default function Home() {
           {empty && <FundCard />}
 
           <section aria-label="Pots" className="hidden gap-3 sm:grid sm:grid-cols-3">
-            {CATS.map((c, i) => (
-              <PotCard key={c} c={c} i={i} />
+            {CATS.map((c) => (
+              <PotCard key={c} c={c} />
             ))}
           </section>
           <PotList />
 
-
           <AgentStrip />
 
-          {!empty && state && (
+          {!empty && state && state.walletUnits >= NEEDED && (
             <Button
               variant="outline"
               className="h-10 self-start active:scale-[0.97]"
