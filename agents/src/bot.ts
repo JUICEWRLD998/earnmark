@@ -1,4 +1,5 @@
 /** The family chat. Anyone can ask it anything; Earnmark.sol decides what moves. */
+import { createHash } from "node:crypto";
 import { billers, categoryLabel, demoBills, naira, refusalText, tusd8, txUrl, type Category, type DemoBill } from "@earnmark/shared";
 import { Bot, GrammyError, HttpError, InlineKeyboard, type Context } from "grammy";
 import { buyBill, payAddress, payBill, type Outcome } from "./agent";
@@ -48,6 +49,9 @@ async function offer(ctx: Context, demo: DemoBill, seenNgn?: number) {
 }
 
 const find = (ref: string) => demoBills.find((b) => b.ref === ref);
+
+/** Telegram sends this back in a header, so only Telegram can drive the hosted bot. */
+export const webhookSecret = (token: string) => createHash("sha256").update(`earnmark-webhook:${token}`).digest("hex");
 
 export function createBot(token: string): Bot {
   const bot = new Bot(token);

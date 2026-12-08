@@ -50,9 +50,9 @@ export const earmark = (functionName: string, args: readonly unknown[]): Call =>
 });
 
 /** The custom error name a call would revert with, or null when it would succeed. */
-export async function refusalOf(from: Address, call: Call): Promise<string | null> {
+export async function refusalOf(from: Address, call: Call, blockNumber?: bigint): Promise<string | null> {
   try {
-    await pub.simulateContract({ account: from, ...call });
+    await pub.simulateContract({ account: from, blockNumber, ...call });
     return null;
   } catch (e) {
     const reverted = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : null;

@@ -239,8 +239,8 @@ export function Status() {
           <div className="flex flex-1 items-start gap-3">
             <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">Read only.</span> Load the demo wallet to sign as Ngozi. Testnet
-              key only.
+              <span className="font-medium text-foreground">You are viewing Ngozi&apos;s account live, read only.</span> Every
+              figure comes from Aevum. To sign as Ngozi, load the demo wallet (testnet key only).
               {bad && <span className="block text-destructive">That is not a key.</span>}
             </p>
           </div>

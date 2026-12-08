@@ -12,12 +12,13 @@
     "dev": "tsx --env-file-if-exists=.env src/index.ts"
   },
   "dependencies": {
+    "@aevum-kit/aevum": "workspace:*",
     "@earnmark/shared": "workspace:*",
     "@hono/node-server": "2.1.11",
+    "@vercel/functions": "^3.12.2",
     "grammy": "1.48.0",
     "hono": "4.13.24",
-    "viem": "^2.57.0",
-    "@aevum-kit/aevum": "workspace:*"
+    "viem": "^2.57.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

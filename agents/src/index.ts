@@ -11,8 +11,14 @@ if (!token) {
   console.log("TELEGRAM_BOT_TOKEN is not set: bot is off.");
 } else {
   // Never print the error object here: grammY request errors can carry the URL, which holds the token.
-  createBot(token)
-    .start({ onStart: (me) => console.log(`bot @${me.username} is polling`) })
+  const bot = createBot(token);
+  // Starting to poll would delete the hosted bot's webhook, so check for one first.
+  bot.api
+    .getWebhookInfo()
+    .then((hook) => {
+      if (hook.url) return console.log("The hosted bot is live (webhook set): local polling is off.");
+      return bot.start({ onStart: (me) => console.log(`bot @${me.username} is polling`) });
+    })
     .catch((e: unknown) => {
       const code = (e as { error?: { code?: string } })?.error?.code ?? (e as { description?: string })?.description;
       console.error(`bot could not start: ${code ?? "Telegram is unreachable"}`);
