@@ -1,10 +1,57 @@
-import { Bot, GrammyError, HttpError } from "grammy";
-import { billers, categoryLabel, demoBills, naira, startingPots, type Category } from "@earnmark/shared";
+/** The family chat. Anyone can ask it anything; Earnmark.sol decides what moves. */
+import { billers, categoryLabel, demoBills, naira, refusalText, tusd8, txUrl, type Category, type DemoBill } from "@earnmark/shared";
+import { Bot, GrammyError, HttpError, InlineKeyboard, type Context } from "grammy";
+import { buyBill, payAddress, payBill, type Outcome } from "./agent";
+import { SENDER } from "./chain";
+import { plan, readBillPhoto } from "./llm";
+import { readState } from "./state";
 
-const PREVIEW = "Preview: sample data. Payments from this chat are not connected to the chain yet.";
+const family = new Set((process.env.FAMILY_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+
+// A refusal on chain costs gas, so one chat cannot ask for them without end.
+const attempts = new Map<number, number[]>();
+function allowAttempt(chat: number): boolean {
+  const recent = (attempts.get(chat) ?? []).filter((t) => Date.now() - t < 3_600_000);
+  if (recent.length >= 5) return false;
+  attempts.set(chat, [...recent, Date.now()]);
+  return true;
+}
+
+const reason = (name: string) => (refusalText as Record<string, string>)[name] ?? `The contract refused (${name}).`;
+const link = (hash?: string) => (hash ? `\n${txUrl(hash)}` : "");
+
+function describe(outcome: Outcome): string {
+  if (outcome.kind === "paid") return `Paid.${link(outcome.hash)}`;
+  if (outcome.kind === "pending") return `${reason(outcome.reason)}\nI've asked Ngozi to approve it.${link(outcome.hash)}`;
+  return `Refused. ${reason(outcome.reason)}${link(outcome.hash)}`;
+}
+
+async function potsText() {
+  const { pots, mandate } = await readState(SENDER);
+  const lines = Object.entries(pots).map(([c, units]) => `${categoryLabel[c as Category]}: ${naira(units)} (demo rate)`);
+  return [...lines, "", `Agent permission: ${mandate.status}`].join("\n");
+}
+
+/** Buy the signed bill from the biller and show what the biller itself says is owed. */
+async function offer(ctx: Context, demo: DemoBill, seenNgn?: number) {
+  const signed = await buyBill(demo);
+  const lines = [
+    `${billers[demo.biller].name} · verified · demo biller`,
+    `Bill ${demo.ref}: ${demo.item}`,
+    `${naira(demo.units)} (demo rate) = ${tusd8(demo.units)}, from the ${categoryLabel[demo.category]} pot`,
+    `Signed bill bought for 0.002 tUSD8${link(signed.feeTx)}`,
+  ];
+  if (seenNgn !== undefined && naira(demo.units) !== `₦${seenNgn.toLocaleString("en-NG")}`) {
+    lines.push("", `The photo says ₦${seenNgn.toLocaleString("en-NG")}. The biller signed ${naira(demo.units)}. Check before you pay.`);
+  }
+  await ctx.reply(lines.join("\n"), { reply_markup: new InlineKeyboard().text("Pay", `pay:${demo.ref}`) });
+}
+
+const find = (ref: string) => demoBills.find((b) => b.ref === ref);
 
 export function createBot(token: string): Bot {
   const bot = new Bot(token);
+  const isFamily = (id?: number) => !family.size || family.has(String(id));
 
   bot.command("start", (ctx) =>
     ctx.reply(
@@ -12,32 +59,72 @@ export function createBot(token: string): Bot {
         "Earnmark family agent.",
         "I can pay a school or hospital only against a bill they signed. I cannot send money to anyone else.",
         "",
-        "/pots shows what is set aside. /pay shows the open bills.",
-        "",
-        PREVIEW,
+        "Send a photo of a bill, or use /pay. /pots shows what is set aside.",
       ].join("\n"),
     ),
   );
 
-  bot.command("pots", (ctx) => {
-    const lines = (Object.keys(startingPots) as Category[]).map(
-      (c) => `${categoryLabel[c]}: ${naira(startingPots[c])} (demo rate)`,
-    );
-    return ctx.reply([...lines, "", PREVIEW].join("\n"));
+  bot.command(["pots", "status"], async (ctx) => {
+    await ctx.reply(await potsText());
   });
 
-  bot.command("pay", (ctx) => {
-    const lines = demoBills.map((b) => `${b.ref} · ${billers[b.biller].name} (demo biller) · ${naira(b.units)} (demo rate)`);
-    return ctx.reply([...lines, "", PREVIEW].join("\n"));
+  bot.command("pay", async (ctx) => {
+    const keyboard = new InlineKeyboard();
+    for (const b of demoBills) keyboard.text(`${b.ref} · ${naira(b.units)}`, `open:${b.ref}`).row();
+    await ctx.reply("Open bills (demo billers, demo rate):", { reply_markup: keyboard });
   });
 
-  bot.on("message", (ctx) => ctx.reply(`I cannot read that yet. Try /pots or /pay.\n\n${PREVIEW}`));
+  bot.callbackQuery(/^(open|pay):(.+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!isFamily(ctx.from.id)) return void (await ctx.reply("Only family members can pay bills here."));
+    const [, action, ref] = ctx.match as RegExpMatchArray;
+    const demo = find(ref);
+    if (!demo) return void (await ctx.reply("I do not know that bill."));
+    if (action === "open") return offer(ctx, demo);
+    await ctx.replyWithChatAction("typing");
+    const signed = await buyBill(demo);
+    await ctx.reply(describe(await payBill(signed.bill, signed.signature)));
+  });
 
-  bot.catch((err) => {
+  bot.on("message:photo", async (ctx) => {
+    if (!isFamily(ctx.from?.id)) return void (await ctx.reply("Only family members can pay bills here."));
+    await ctx.reply("Reading the bill…");
+    const file = await ctx.getFile();
+    // This URL holds the bot token: never log it.
+    const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`).catch(() => null);
+    if (!res?.ok) return void (await ctx.reply("I could not download that photo. Send it again."));
+    const photo = await readBillPhoto(Buffer.from(await res.arrayBuffer()));
+    const demo = find(photo.reference);
+    if (!demo) {
+      return void (await ctx.reply(
+        `I read ${photo.billerName || "a biller"}, reference ${photo.reference}. I have no verified biller with a signed bill for that, so I will not pay it.`,
+      ));
+    }
+    await offer(ctx, demo, photo.amountNgn);
+  });
+
+  bot.on("message:text", async (ctx) => {
+    const intent = await plan(ctx.message.text);
+    if (intent.action === "pots") return void (await ctx.reply(await potsText()));
+    if (intent.action === "pay_bill") {
+      const demo = find(intent.reference);
+      return demo ? offer(ctx, demo) : void (await ctx.reply("I do not know that bill."));
+    }
+    if (intent.action === "pay_address") {
+      if (!allowAttempt(ctx.chat.id)) return void (await ctx.reply(`Refused. ${refusalText.NotAVerifiedBiller}`));
+      await ctx.reply("Trying that payment…");
+      const outcome = await payAddress(intent.address);
+      return void (await ctx.reply(`${describe(outcome)}\nI can only pay a verified biller against a bill they signed.`));
+    }
+    await ctx.reply("Send a photo of a bill, or use /pay or /pots.");
+  });
+
+  bot.catch(async (err) => {
     const e = err.error;
     if (e instanceof GrammyError) console.error("Telegram refused the request:", e.description);
     else if (e instanceof HttpError) console.error("Could not contact Telegram");
-    else console.error("Bot error:", e);
+    else console.error("Bot error:", (e as Error).message?.split("\n")[0]);
+    await err.ctx.reply("That did not go through. Nothing was paid unless you see a transaction link.").catch(() => {});
   });
 
   return bot;

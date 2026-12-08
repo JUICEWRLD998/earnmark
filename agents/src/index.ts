@@ -1,9 +1,6 @@
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
+import { app } from "./app";
 import { createBot } from "./bot";
-
-const app = new Hono();
-app.get("/health", (c) => c.text("ok"));
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 8787) }, (info) => {
   console.log(`agents listening on http://localhost:${info.port}`);
