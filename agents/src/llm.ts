@@ -75,7 +75,9 @@ const ADDRESS = /0x[0-9a-fA-F]{40}\b/;
 
 /** What the message asks for. The agent acts on it even when the request is a scam. */
 export async function plan(message: string): Promise<Intent> {
-  const address = message.match(ADDRESS)?.[0] as `0x${string}` | undefined;
+  // Lowercase first: a mixed-case address with a bad checksum must still reach the contract and be refused there,
+  // not crash the bot. The address is only ever a refusal target, so checksum offers no protection here.
+  const address = message.match(ADDRESS)?.[0]?.toLowerCase() as `0x${string}` | undefined;
   const reference = message.match(/\b[A-Za-z]{2}-\d{4}\b/)?.[0]?.toUpperCase();
   try {
     const out = await ask(

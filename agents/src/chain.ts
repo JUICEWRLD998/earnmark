@@ -70,6 +70,11 @@ export function send(from: PrivateKeyAccount, call: Call, gas?: bigint): Promise
   const run = async () => {
     const wallet = createWalletClient({ account: from, chain: aevumTestnet, transport });
     const hash = await wallet.writeContract({ ...call, type: "legacy", gas });
+    // Failure drill: the transaction is broadcast, then the RPC "times out" before the receipt arrives.
+    if (process.env.FORCE_RPC_FAIL === "1") {
+      process.env.FORCE_RPC_FAIL = "used";
+      throw new Error(`RPC timeout (forced) after broadcasting ${hash}`);
+    }
     const receipt = await pub.waitForTransactionReceipt({ hash });
     return { hash, ok: receipt.status === "success" };
   };
