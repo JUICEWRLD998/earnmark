@@ -18,6 +18,9 @@ await esbuild.build({
   platform: "node",
   format: "esm",
   target: "node22",
+  // grammY checks signal.constructor.name === "AbortSignal"; without this the bundler renames it and every
+  // Telegram call fails silently.
+  keepNames: true,
   // Some dependencies are CommonJS and call require() at run time.
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   logLevel: "warning",
