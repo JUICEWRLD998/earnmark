@@ -252,7 +252,7 @@ export default function Home() {
         <aside className="flex flex-col gap-3 lg:pt-[88px]">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-sm font-semibold">Recent payments</h2>
-            <Link href="/receipts" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+            <Link href="/receipts" className="-my-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
               All receipts
             </Link>
           </div>

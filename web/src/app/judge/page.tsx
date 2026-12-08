@@ -55,7 +55,7 @@ export default function Judge() {
                 href={addressUrl(address)}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono text-xs text-muted-foreground hover:text-foreground"
+                className="-my-1.5 inline-block py-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
               >
                 {address.slice(0, 10)}…{address.slice(-8)}
               </a>

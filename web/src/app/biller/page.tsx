@@ -36,7 +36,7 @@ export default function Biller() {
                     href={addressUrl(biller.wallet)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-success hover:underline"
+                    className="-my-1 inline-flex items-center gap-1 py-1 text-xs text-success hover:underline"
                   >
                     <BadgeCheck className="size-3.5" aria-hidden="true" /> Verified on Aevum · demo biller
                     <ArrowUpRight className="size-3" aria-hidden="true" />
