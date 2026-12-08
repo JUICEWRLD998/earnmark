@@ -1,5 +1,5 @@
-// Bundle the agent service into one file, so Vercel needs no monorepo install.
-// Usage: node tools/bundle-agents.mjs   then deploy agents/dist with the Vercel CLI.
+// Build the agent service as one Vercel function (Build Output API), so a normal Git deploy works:
+// Vercel project settings: root directory = repo root, framework = Other, build command = node tools/bundle-agents.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -8,10 +8,12 @@ import { resolve } from "node:path";
 const fromAgents = createRequire(resolve("agents/package.json"));
 const esbuild = createRequire(fromAgents.resolve("tsx/package.json"))("esbuild");
 
-mkdirSync("agents/dist/api", { recursive: true });
+const out = ".vercel/output";
+const fn = `${out}/functions/index.func`;
+mkdirSync(fn, { recursive: true });
 await esbuild.build({
   entryPoints: ["agents/src/vercel.ts"],
-  outfile: "agents/dist/api/index.mjs",
+  outfile: `${fn}/index.mjs`,
   bundle: true,
   platform: "node",
   format: "esm",
@@ -21,19 +23,8 @@ await esbuild.build({
   logLevel: "warning",
 });
 
-writeFileSync("agents/dist/package.json", JSON.stringify({ name: "earnmark-agents", private: true, type: "module" }, null, 2));
-writeFileSync(
-  "agents/dist/vercel.json",
-  JSON.stringify(
-    {
-      framework: null,
-      buildCommand: "",
-      outputDirectory: ".",
-      functions: { "api/index.mjs": { maxDuration: 120 } },
-      rewrites: [{ source: "/(.*)", destination: "/api/index" }],
-    },
-    null,
-    2,
-  ),
-);
-console.log("agents/dist ready");
+const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2));
+json(`${fn}/package.json`, { type: "module" });
+json(`${fn}/.vc-config.json`, { runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", shouldAddHelpers: false, maxDuration: 120 });
+json(`${out}/config.json`, { version: 3, routes: [{ src: "/(.*)", dest: "/index" }] });
+console.log("function ready in", fn);

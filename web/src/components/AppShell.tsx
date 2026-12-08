@@ -164,9 +164,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       <footer className={cn("border-t border-border/70", inApp && "mb-16 md:mb-0")}>
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-6 text-xs text-muted-foreground">
           <span>Aevum testnet only. No real money moves. Billers and the naira rate are for the demo.</span>
-          <Link href="/judge" className="-my-2 py-2 underline-offset-4 hover:text-foreground hover:underline">
-            Proof on chain
-          </Link>
+          <span className="flex gap-4">
+            <a href="https://t.me/earnmark_bot" target="_blank" rel="noreferrer" className="-my-2 py-2 underline-offset-4 hover:text-foreground hover:underline">
+              Telegram agent
+            </a>
+            <Link href="/judge" className="-my-2 py-2 underline-offset-4 hover:text-foreground hover:underline">
+              Proof on chain
+            </Link>
+          </span>
         </div>
       </footer>
     </div>

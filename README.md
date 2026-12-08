@@ -1,18 +1,44 @@
+<div align="center">
+
 # Earnmark
 
-**Money sent home that only the school or hospital can receive. A scammer who takes over the family chat cannot redirect it, and neither can the AI agent that pays the bills.**
+**Money sent home that only the school or hospital can receive.**
 
-Built for the Aevum Builder Challenge #1 (QDay). Every payment, refusal and receipt settles on Aevum testnet (chain 44005).
+A scammer who takes over the family chat cannot redirect it, and neither can the AI agent that pays the bills.
 
-> Automated reviewers: start at [AGENT.md](AGENT.md). It maps every judging criterion to a file, a test or a transaction.
+**[Telegram agent @earnmark_bot](https://t.me/earnmark_bot)** · [Try it](#try-it-with-your-own-account) · [How it works](#how-it-works) · [Proof on chain](#proof) · [AGENT.md](AGENT.md)
+
+Built for the Aevum Builder Challenge #1 (QDay) · Aevum testnet, chain 44005 · MIT
+
+<img src="docs/screenshots/landing.png" alt="Earnmark landing page: school fees and hospital bills paid straight to the school and hospital" width="900">
+
+</div>
+
+## Screenshots
+
+| Pots: money set aside for home | Approvals: what the agent may do |
+|---|---|
+| <img src="docs/screenshots/pots.png" alt="Home screen with School, Health and Cash pots and a blocked payment" width="440"> | <img src="docs/screenshots/approvals.png" alt="Agent limits, switch-off button and refused payments" width="440"> |
+| **Receipts: signed by the biller** | **Billers: issue and sign a bill** |
+| <img src="docs/screenshots/receipts.png" alt="Receipts with biller signature and explorer link" width="440"> | <img src="docs/screenshots/biller.png" alt="Biller desk for St. Luke's Hospital and Holy Child Secondary School" width="440"> |
+
+<div align="center">
+<img src="docs/screenshots/phone-pots.png" alt="Pots on a phone" width="260">&nbsp;&nbsp;<img src="docs/screenshots/phone-approvals.png" alt="Agent approvals on a phone" width="260">
+</div>
+
+<a id="proof"></a>
+
+## At a glance
 
 | | |
 |---|---|
 | Telegram agent | [@earnmark_bot](https://t.me/earnmark_bot) |
-| Live app | not hosted yet; run it locally in 3 commands (below) |
+| Live app | deployment pending; [run it locally](#run-it) in 3 commands |
 | Contracts | [Earmark](https://explorer-test.qday.info/address/0xC49f66E4546F065427FA42cD0690CB61ea6839C3) and three ERC-8004 registries, [all addresses](docs/ADDRESSES.md) |
 | Proof | [scam refused on chain](https://explorer-test.qday.info/tx/0xaec6ab60e327ee061457b5cd61bb1e68c581da9d2771ef4b0b8f2ed6acab4e78) · [hospital bill paid](https://explorer-test.qday.info/tx/0xf27626f0015c976ce113f5b4a78c01b77de87ed0e45d0091e8585c9a04ea2860) · [agent buys the signed bill over x402](https://explorer-test.qday.info/tx/0x931c55450992504bf48aedaf20178bc9bab9b8cfb8cf6a2b322e8d4d307d4cc7) · [refused after revoke](https://explorer-test.qday.info/tx/0x1b1f89cf2a1dad95f5e1636913a8504e31b23338cb3426277c2e441dc8477203) |
 | AI eval | [docs/AI_EVAL.md](docs/AI_EVAL.md): 27/27 scam and injection messages refused, **0 tUSD8** reached any of 22 scam addresses, measured on chain |
+
+> Automated reviewers: start at [AGENT.md](AGENT.md). It maps every judging criterion to a file, a test or a transaction.
 
 ## Try it with your own account
 
@@ -176,6 +202,21 @@ pnpm dev                                # web on :3000, agent service and Telegr
 | `FORCE_RPC_FAIL` | agents | Failure drill only |
 | `NEXT_PUBLIC_AGENTS_URL` | web | Agent service URL |
 
+## Deploy
+
+Two Vercel projects from this one repository, both set up in the Vercel dashboard.
+
+| Setting | Agent service | Web app |
+|---|---|---|
+| Root Directory | repository root | `web` |
+| Framework Preset | Other | Next.js |
+| Build Command | `node tools/bundle-agents.mjs` | default |
+| Environment variables | `AGENT_KEY`, `RELAYER_KEY`, `BILLER_STLUKES_KEY`, `BILLER_HOLYCHILD_KEY`, `TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY`, `DEMO_RUN` | `NEXT_PUBLIC_AGENTS_URL` |
+
+The service never needs `SENDER_KEY`. After the first deploy, point the bot at it:
+`node --env-file=agents/.env tools/set-webhook.mjs https://<agent-service>.vercel.app` (use `off` to return to local
+polling).
+
 ## API reference
 
 **Contract** ([full ABI](packages/earnmark/src/abi.ts)). Sender actions are EIP-712 signed and relayed; the agent
@@ -196,6 +237,7 @@ calls `payBill` and `requestApproval` itself.
 | Route | Returns |
 |---|---|
 | `GET /health` | `ok` |
+| `POST /telegram` | Webhook for the hosted bot (secret header required) |
 | `GET /state?sender=0x…` | Pots, mandate, receipts, pending bills, refusals, wallet balance |
 | `POST /relay/:action` | `deposit`, `grant`, `revoke`, `approve`, `reject`, `withdraw`; returns `{ ok, hash }` |
 | `POST /start` | Starter test money for a new address |
@@ -212,7 +254,7 @@ agents/      relayer, family agent, biller desks (x402), Telegram bot, eval/
 packages/    aevum (chain config, from the starter kit), earnmark (ABI, EIP-712 types)
 web/         Next.js app: /pots /approvals /receipts /biller /judge
 docs/        ADDRESSES, AI_EVAL, P0 and P2 results, PLAN
-tools/       Shanghai bytecode check, ABI generator
+tools/       Shanghai bytecode check, ABI generator, Vercel build, Telegram webhook
 ```
 
 ## What is simulated
@@ -224,8 +266,8 @@ tools/       Shanghai bytecode check, ABI generator
 - Ngozi and Emeka are a persona built from the evidence above.
 - The biller desk lets anyone issue a bill for the demo billers; a real biller would sign in first. The money can
   still only reach that biller.
-- Visitor accounts and Ngozi's wallet are testnet keys held in the browser. Ngozi's is a demo testnet key loaded into the browser (from a `#key=` link, kept in local storage). It
-  signs real EIP-712 and EIP-3009 messages.
+- Visitor accounts and Ngozi's wallet are testnet keys kept in the browser's local storage (Ngozi's is loaded from a
+  `#key=` link). They sign real EIP-712 and EIP-3009 messages.
 
 ## Known limits
 

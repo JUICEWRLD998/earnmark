@@ -48,7 +48,10 @@ function AgentCard() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">{own ? "Your agent" : "Emeka's agent"}</h2>
-          <p className="truncate text-sm text-muted-foreground">On Telegram · pays bills from photos</p>
+          <p className="truncate text-sm text-muted-foreground"><a href="https://t.me/earnmark_bot" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-foreground">
+              @earnmark_bot
+            </a>{" "}
+            · pays bills from photos</p>
         </div>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span

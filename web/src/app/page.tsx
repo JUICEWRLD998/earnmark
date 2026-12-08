@@ -83,6 +83,14 @@ export default function Landing() {
               Open the app <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
             <a
+              href="https://t.me/earnmark_bot"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-card px-5 text-[15px] font-medium transition-colors hover:bg-muted"
+            >
+              <MessageCircle className="size-4" aria-hidden="true" /> Telegram agent
+            </a>
+            <a
               href="#how"
               className="inline-flex h-11 items-center rounded-full border border-border bg-card px-5 text-[15px] font-medium transition-colors hover:bg-muted"
             >
